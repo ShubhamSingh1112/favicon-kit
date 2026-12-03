@@ -29,6 +29,9 @@ import { outputFiles } from "../data/output-files";
 
 const fileIcons = { Image, Smartphone, FileJson, FileCode2, Code2, FileText };
 const files = outputFiles.map((file) => ({ ...file, icon: fileIcons[file.icon] }));
+const supabaseConnectOrigin = import.meta.env.PUBLIC_SUPABASE_URL
+  ? new URL(import.meta.env.PUBLIC_SUPABASE_URL).origin
+  : "";
 ---
 <!doctype html>
 <html lang="en" data-theme="light">
@@ -36,7 +39,7 @@ const files = outputFiles.map((file) => ({ ...file, icon: fileIcons[file.icon] }
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f6ff" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self';" />
+    <meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${supabaseConnectOrigin}; form-action 'self';`} />
     <script is:inline src="/theme-init.js"></script>
     <link rel="icon" type="image/svg+xml" href="/FaviconKit-logo-black.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" sizes="16x16 32x32" />
@@ -51,9 +54,21 @@ const files = outputFiles.map((file) => ({ ...file, icon: fileIcons[file.icon] }
     <header class="topbar page-width">
       <a class="brand" href="#home" aria-label="Favicon Kit home"><img class="brand-logo" src="/FaviconKit-logo-black.svg" alt="" /><span>favicon<span class="brand-light">kit</span></span></a>
       <nav class="main-nav" aria-label="Main navigation"><a class="active" href="#home" aria-current="location">Home</a><a href="#finder">Favicon API</a><a href="#features">Features</a><a href="#examples">Preview</a><a href="#setup-guide">Setup guide</a></nav>
-      <div class="top-actions"><span class="privacy"><i></i> Files stay on your device</span><button id="themeToggle" class="theme-toggle" type="button"><span class="theme-icon"><Moon size={15} /></span><span class="theme-label">Dark mode</span></button></div>
+      <div class="top-actions"><span class="privacy"><i></i> Files stay on your device</span><button id="authTrigger" class="auth-trigger" type="button">Sign in</button><button id="themeToggle" class="theme-toggle" type="button"><span class="theme-icon"><Moon size={15} /></span><span class="theme-label">Dark mode</span></button></div>
       <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation" type="button" aria-expanded="false"><ChevronDown size={18} /></button>
     </header>
+
+    <dialog id="authDialog" class="auth-dialog" aria-labelledby="authTitle">
+      <div class="auth-dialog-heading"><h2 id="authTitle">Your account</h2><button id="authClose" class="auth-close" type="button" aria-label="Close">×</button></div>
+      <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+      <form id="authForm" class="auth-form">
+        <label>Email<input id="authEmail" type="email" autocomplete="email" required /></label>
+        <label>Password<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required /></label>
+        <button id="authSubmit" class="btn primary" type="submit">Sign in</button>
+      </form>
+      <button id="authModeToggle" class="auth-mode-toggle" type="button">New here? Create a free account</button>
+      <button id="authSignOut" class="auth-sign-out" type="button" hidden>Sign out</button>
+    </dialog>
 
     <main id="home" class="page-width">
       <section class="hero">
@@ -98,10 +113,10 @@ const files = outputFiles.map((file) => ({ ...file, icon: fileIcons[file.icon] }
           </div>
           <div class="finder-examples">
             <span class="finder-examples-label">Try it with</span>
-            <a href="#finder" class="finder-example" data-domain="github.com"><img src="/icon?domain=github.com&amp;size=64" alt="" loading="lazy" /><span>GitHub</span></a>
-            <a href="#finder" class="finder-example" data-domain="netlify.com"><img src="/icon?domain=netlify.com&amp;size=64" alt="" loading="lazy" /><span>Netlify</span></a>
-            <a href="#finder" class="finder-example" data-domain="astro.build"><img src="/icon?domain=astro.build&amp;size=64" alt="" loading="lazy" /><span>Astro</span></a>
-            <a href="#finder" class="finder-example" data-domain="cloudflare.com"><img src="/icon?domain=cloudflare.com&amp;size=64" alt="" loading="lazy" /><span>Cloudflare</span></a>
+            <a href="#finder" class="finder-example" data-domain="github.com"><span class="finder-example-icon" aria-hidden="true">G</span><span>GitHub</span></a>
+            <a href="#finder" class="finder-example" data-domain="netlify.com"><span class="finder-example-icon" aria-hidden="true">N</span><span>Netlify</span></a>
+            <a href="#finder" class="finder-example" data-domain="astro.build"><span class="finder-example-icon" aria-hidden="true">A</span><span>Astro</span></a>
+            <a href="#finder" class="finder-example" data-domain="cloudflare.com"><span class="finder-example-icon" aria-hidden="true">C</span><span>Cloudflare</span></a>
           </div>
         </div>
       </section>

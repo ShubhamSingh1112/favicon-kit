@@ -1,3 +1,9 @@
+import {
+  createQuotaExceededError,
+  getAuthorizationHeaders,
+  QuotaExceededError,
+} from "./auth";
+
 const finderForm = document.getElementById("finderForm") as HTMLFormElement;
 const finderDomain = document.getElementById("finderDomain") as HTMLInputElement;
 const finderSize = document.getElementById("finderSize") as HTMLSelectElement;
@@ -20,6 +26,8 @@ function setFinderStatus(message: string, kind: "" | "success" | "warning" | "er
 
 function describeFailure(status: number, message: string): string {
   if (status === 400) return message || "Enter a valid website domain and try again.";
+  if (status === 401) return "Your sign-in expired. Sign in again and retry the lookup.";
+  if (status === 503) return "Usage could not be verified right now. Please try again.";
   if (status === 502) {
     return "Our favicon service couldn't complete the lookup. Please try again shortly.";
   }
@@ -48,16 +56,26 @@ async function updateFinder(domain: string) {
   copyFinderSnippet.disabled = false;
 
   try {
-    const response = await fetch(apiUrl, { signal: requestController.signal });
+    const authorizationHeaders = await getAuthorizationHeaders();
+    const response = await fetch(apiUrl, {
+      signal: requestController.signal,
+      headers: authorizationHeaders,
+      cache: "no-store",
+    });
     if (id !== requestId) return;
 
     if (!response.ok) {
       let message = "";
+      let code = "";
       try {
-        const body = (await response.json()) as { error?: string };
+        const body = (await response.json()) as { code?: string; error?: string };
+        code = body.code ?? "";
         message = body.error ?? "";
       } catch {
         // The endpoint may have returned a non-JSON error page.
+      }
+      if (response.status === 429 && code === "quota_exhausted") {
+        throw await createQuotaExceededError();
       }
       throw new Error(describeFailure(response.status, message));
     }
@@ -86,10 +104,15 @@ async function updateFinder(domain: string) {
       previewObjectUrl = undefined;
     }
     finderPreview.removeAttribute("src");
-    const message = error instanceof Error
+    const message = error instanceof QuotaExceededError
+      ? error.message
+      : error instanceof Error
       ? error.message
       : "We couldn't fetch a favicon. Check your connection and try again.";
     setFinderStatus(message, "error");
+    if (error instanceof QuotaExceededError && error.requiresSignup) {
+      window.dispatchEvent(new Event("favicon-quota-exhausted"));
+    }
   }
 }
 

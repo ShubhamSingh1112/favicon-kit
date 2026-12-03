@@ -83,16 +83,24 @@ test("returns clear errors for malformed API requests", async () => {
   assert.equal(invalidSize.status, 400);
 });
 
-test("returns a generated avatar without connecting to a private host", async () => {
-  const response = await handler(
-    new Request("https://faviconkit.test/icon?domain=localhost&size=64")
-  );
-
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "image/svg+xml; charset=utf-8");
-  assert.equal(response.headers.get("x-favicon-source"), "fallback");
-  assert.match(await response.text(), /width="64" height="64"/);
-  assert.match(response.headers.get("netlify-cdn-cache-control") ?? "", /durable|86400/);
+test("fails closed when quota enforcement is not configured", async () => {
+  const keys = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ANONYMOUS_IP_HMAC_SECRET"] as const;
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  for (const key of keys) delete process.env[key];
+  try {
+    const response = await handler(
+      new Request("https://faviconkit.test/icon?domain=localhost&size=64"),
+      { ip: "203.0.113.10" }
+    );
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { code: "quota_service_unavailable" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
 });
 
 test("allows only GET requests", async () => {

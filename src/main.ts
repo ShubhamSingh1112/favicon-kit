@@ -3,6 +3,15 @@ import { downloadZip } from "client-zip";
 import { encodeIco } from "icojs";
 import { outputFiles, type OutputFileName } from "./data/output-files";
 import "./finder";
+import {
+  authConfigured,
+  authorizeCreation,
+  getAuthClient,
+  getCurrentSession,
+  onAuthStateChange,
+  QuotaExceededError,
+  QuotaServiceError,
+} from "./auth";
 
 /* ------------------------------------------------------------------ */
 /*  DOM references                                                     */
@@ -34,6 +43,16 @@ const brandLogo = document.querySelector<HTMLImageElement>(".brand-logo")!;
 const steps = [...document.querySelectorAll<HTMLElement>(".steps [data-step]")];
 const mobileMenu = document.getElementById("mobileMenu") as HTMLButtonElement;
 const mainNav = document.querySelector<HTMLElement>(".main-nav")!;
+const authTrigger = document.getElementById("authTrigger") as HTMLButtonElement;
+const authDialog = document.getElementById("authDialog") as HTMLDialogElement;
+const authForm = document.getElementById("authForm") as HTMLFormElement;
+const authEmailInput = document.getElementById("authEmail") as HTMLInputElement;
+const authPasswordInput = document.getElementById("authPassword") as HTMLInputElement;
+const authSubmit = document.getElementById("authSubmit") as HTMLButtonElement;
+const authMessage = document.getElementById("authMessage") as HTMLElement;
+const authModeToggle = document.getElementById("authModeToggle") as HTMLButtonElement;
+const authSignOut = document.getElementById("authSignOut") as HTMLButtonElement;
+const authClose = document.getElementById("authClose") as HTMLButtonElement;
 const mainNavLinks = [...mainNav.querySelectorAll<HTMLAnchorElement>("a")];
 const navSections = mainNavLinks
   .map((link) => ({ link, section: document.querySelector<HTMLElement>(link.hash) }))
@@ -567,6 +586,7 @@ async function generateAndDownload() {
   setStatus("Generating assets…");
 
   try {
+    await authorizeCreation();
     const source = currentSquareCanvas;
 
     // 1. Render all PNG sizes in parallel (Pica uses WASM/Worker)
@@ -644,6 +664,16 @@ async function generateAndDownload() {
     setStatus("ZIP downloaded. Drop the files at your site root.", "success");
     setCurrentStep(3);
   } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      setStatus(error.message, "error");
+      if (error.requiresSignup) window.dispatchEvent(new Event("favicon-quota-exhausted"));
+      return;
+    }
+    if (error instanceof QuotaServiceError) {
+      console.error("Could not authorize favicon creation.", error);
+      setStatus(error.message, "error");
+      return;
+    }
     console.error(error);
     setStatus(
       `Generation failed: ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -659,6 +689,121 @@ async function generateAndDownload() {
 /* ------------------------------------------------------------------ */
 /*  Event wiring                                                       */
 /* ------------------------------------------------------------------ */
+
+type AuthMode = "sign-in" | "sign-up";
+let authMode: AuthMode = "sign-in";
+let currentSession: Awaited<ReturnType<typeof getCurrentSession>> = null;
+
+const setAuthMessage = (message: string, isError = false) => {
+  authMessage.textContent = message;
+  authMessage.classList.toggle("error", isError);
+};
+
+const setAuthMode = (mode: AuthMode) => {
+  authMode = mode;
+  authSubmit.textContent = mode === "sign-up" ? "Create account" : "Sign in";
+  authModeToggle.textContent = mode === "sign-up"
+    ? "Already have an account? Sign in"
+    : "New here? Create a free account";
+  authPasswordInput.autocomplete = mode === "sign-up" ? "new-password" : "current-password";
+  setAuthMessage("");
+};
+
+const updateAuthControls = (session: typeof currentSession) => {
+  currentSession = session;
+  authTrigger.textContent = session ? "Account" : "Sign in";
+  authForm.hidden = Boolean(session);
+  authModeToggle.hidden = Boolean(session);
+  authSignOut.hidden = !session;
+  if (session) {
+    setAuthMessage(`Signed in as ${session.user.email ?? "your account"}.`);
+  }
+};
+
+authTrigger.addEventListener("click", () => {
+  if (currentSession) {
+    setAuthMessage(`Signed in as ${currentSession.user.email ?? "your account"}.`);
+  } else if (!authConfigured) {
+    setAuthMessage("Sign-in is not configured yet. Add the public Supabase settings and reload.", true);
+  } else {
+    setAuthMode("sign-in");
+  }
+  authDialog.showModal();
+});
+authClose.addEventListener("click", () => authDialog.close());
+authDialog.addEventListener("click", (event) => {
+  if (event.target === authDialog) authDialog.close();
+});
+authModeToggle.addEventListener("click", () => {
+  setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in");
+});
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const authClient = getAuthClient();
+  if (!authClient) {
+    setAuthMessage("Sign-in is not configured yet. Add the public Supabase settings and reload.", true);
+    return;
+  }
+
+  authSubmit.disabled = true;
+  setAuthMessage(authMode === "sign-up" ? "Creating your account…" : "Signing in…");
+  try {
+    const result = authMode === "sign-up"
+      ? await authClient.auth.signUp({
+        email: authEmailInput.value.trim(),
+        password: authPasswordInput.value,
+        options: { emailRedirectTo: window.location.origin },
+      })
+      : await authClient.auth.signInWithPassword({
+        email: authEmailInput.value.trim(),
+        password: authPasswordInput.value,
+      });
+
+    if (result.error) {
+      console.error("Supabase authentication failed.", result.error);
+      setAuthMessage(
+        "We couldn't complete that request. Check your email, password, and email verification, then try again.",
+        true
+      );
+    } else if (authMode === "sign-up" && !result.data.session) {
+      setAuthMessage("Check your inbox for a confirmation link to finish creating your account.");
+    } else {
+      updateAuthControls(result.data.session);
+      authDialog.close();
+    }
+  } catch (error) {
+    console.error("Supabase authentication request failed.", error);
+    setAuthMessage("Sign-in is temporarily unavailable. Please try again.", true);
+  } finally {
+    authSubmit.disabled = false;
+  }
+});
+authSignOut.addEventListener("click", async () => {
+  const authClient = getAuthClient();
+  if (!authClient) return;
+  const { error } = await authClient.auth.signOut();
+  if (error) {
+    console.error("Could not sign out.", error);
+    setAuthMessage("Sign-out failed. Please try again.", true);
+    return;
+  }
+  updateAuthControls(null);
+  authDialog.close();
+});
+
+onAuthStateChange(updateAuthControls);
+void getCurrentSession()
+  .then(updateAuthControls)
+  .catch((error: unknown) => {
+    console.error("Could not restore the Supabase session.", error);
+    setAuthMessage("Your sign-in status could not be checked. Reload the page and try again.", true);
+  });
+window.addEventListener("favicon-quota-exhausted", () => {
+  if (currentSession || !authConfigured) return;
+  setAuthMode("sign-up");
+  setAuthMessage("Daily limit reached. Sign up for a free account to continue.");
+  if (!authDialog.open) authDialog.showModal();
+});
 
 pickBtn.addEventListener("click", () => fileInput.click());
 mobileMenu.addEventListener("click", () => {

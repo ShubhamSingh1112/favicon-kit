@@ -2,6 +2,11 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { isIP } from "node:net";
 import { request as httpsRequest } from "node:https";
+import { consumeQuota } from "./_shared/quota.ts";
+
+type NetlifyContext = {
+  ip?: string;
+};
 
 const MAX_HTML_BYTES = 512 * 1024;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -415,12 +420,10 @@ function imageResponse(body: Buffer, contentType: string, source: string): Respo
   return new Response(responseBody, {
     headers: {
       "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Cache-Control": "no-store",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       "Content-Type": contentType,
       "Cross-Origin-Resource-Policy": "cross-origin",
-      "Netlify-CDN-Cache-Control": "public, max-age=86400, stale-while-revalidate=604800, durable",
-      "Netlify-Vary": "query=domain|size",
       "X-Content-Type-Options": "nosniff",
       "X-Favicon-Source": source,
     },
@@ -431,6 +434,7 @@ function jsonResponse(message: string, status: number): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: {
+      "Access-Control-Allow-Origin": "*",
       "Cache-Control": "no-store",
       "Content-Type": "application/json; charset=utf-8",
     },
@@ -525,7 +529,7 @@ async function findBestIcon(domain: string, deadline: number): Promise<ImageResu
   return null;
 }
 
-export default async function handler(request: Request): Promise<Response> {
+export default async function handler(request: Request, context: NetlifyContext = {}): Promise<Response> {
   if (request.method !== "GET") {
     return new Response("Method Not Allowed", {
       status: 405,
@@ -544,6 +548,9 @@ export default async function handler(request: Request): Promise<Response> {
   if (size === null) return jsonResponse("Size must be a whole number between 16 and 512.", 400);
 
   try {
+    const quotaResponse = await consumeQuota(request, "search", context, domain);
+    if (quotaResponse) return quotaResponse;
+
     const icon = await findBestIcon(domain, Date.now() + LOOKUP_BUDGET_MS);
     if (icon) return imageResponse(icon.body, icon.contentType, icon.source);
     return imageResponse(

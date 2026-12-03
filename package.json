@@ -7,7 +7,7 @@
     "dev": "node scripts/astro.mjs dev",
     "build": "node scripts/astro.mjs build && node scripts/types.mjs",
     "preview": "node scripts/astro.mjs preview",
-    "test:api": "node --experimental-strip-types --test tests/icon.test.ts"
+    "test:api": "node --experimental-strip-types --test tests/icon.test.ts tests/quota.test.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
@@ -16,7 +16,8 @@
     "vite": "^8.3.5"
   },
   "dependencies": {
-    "astro": "^7.4.4",
+    "@supabase/supabase-js": "^2.118.0",
+    "astro": "^7.4.14",
     "client-zip": "^2.5.1",
     "icojs": "^1.0.1",
     "lucide-astro": "^0.556.0",
