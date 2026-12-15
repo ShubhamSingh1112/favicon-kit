@@ -29,6 +29,23 @@ const appNameError = document.getElementById("appNameError") as HTMLElement;
 const shortNameError = document.getElementById("shortNameError") as HTMLElement;
 const themeColorInput = document.getElementById("themeColor") as HTMLInputElement;
 const bgColorInput = document.getElementById("bgColor") as HTMLInputElement;
+const manifestBgColorInput = document.getElementById("manifestBgColor") as HTMLInputElement;
+const backgroundModeInput = document.getElementById("backgroundMode") as HTMLSelectElement;
+const gradientStops = document.getElementById("gradientStops") as HTMLElement;
+const addGradientStopButton = document.getElementById("addGradientStop") as HTMLButtonElement;
+const gradientAngleInput = document.getElementById("gradientAngle") as HTMLInputElement;
+const backgroundImageInput = document.getElementById("backgroundImageInput") as HTMLInputElement;
+const backgroundImageButton = document.getElementById("backgroundImageButton") as HTMLButtonElement;
+const backgroundImageName = document.getElementById("backgroundImageName") as HTMLElement;
+const iconTextInput = document.getElementById("iconText") as HTMLInputElement;
+const iconTextColorInput = document.getElementById("iconTextColor") as HTMLInputElement;
+const iconFontInput = document.getElementById("iconFont") as HTMLSelectElement;
+const stickerInput = document.getElementById("stickerInput") as HTMLInputElement;
+const stickerList = document.getElementById("stickerList") as HTMLElement;
+const stickerSizeInput = document.getElementById("stickerSize") as HTMLInputElement;
+const stickerPositionInput = document.getElementById("stickerPosition") as HTMLSelectElement;
+const addStickerButton = document.getElementById("addStickerButton") as HTMLButtonElement;
+const logoScaleInput = document.getElementById("logoScale") as HTMLInputElement;
 const sourceMeta = document.getElementById("sourceMeta") as HTMLElement;
 const sourceName = document.getElementById("sourceName") as HTMLElement;
 const sourceDimensions = document.getElementById("sourceDimensions") as HTMLElement;
@@ -123,8 +140,12 @@ let currentSquareCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
 let sourceDimensionsText = "";
 let validationAttempted = false;
 let sourceBitmap: ImageBitmap | null = null;
+let backgroundBitmap: ImageBitmap | null = null;
+let stickers: { id: number; name: string; bitmap: ImageBitmap }[] = [];
 let previewUrls: string[] = [];
 let generatedFiles: { name: OutputFileName; input: Blob | string }[] = [];
+let previewRevision = 0;
+let nextStickerId = 0;
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -212,6 +233,8 @@ function validateInputs(): string | null {
   for (const [input, label] of [
     [themeColorInput, "Theme colour"],
     [bgColorInput, "Background colour"],
+    [manifestBgColorInput, "Manifest background colour"],
+    [iconTextColorInput, "Text colour"],
   ] as const) {
     const validColor = /^#[\da-f]{6}$/i.test(input.value);
     input.setAttribute("aria-invalid", String(!validColor));
@@ -237,6 +260,16 @@ function validateInputs(): string | null {
   displayModeInput.setAttribute("aria-invalid", String(!validDisplayMode));
   if (!validDisplayMode) errors.push("Choose a valid display mode.");
 
+  const validBackgroundMode = ["solid", "gradient", "image"].includes(backgroundModeInput.value);
+  backgroundModeInput.setAttribute("aria-invalid", String(!validBackgroundMode));
+  if (!validBackgroundMode) errors.push("Choose a valid background style.");
+  if (backgroundModeInput.value === "image" && !backgroundBitmap) {
+    errors.push("Choose a background image or switch to another background style.");
+  }
+  const validStickerPosition = ["top-right", "top-left", "bottom-right", "bottom-left"].includes(stickerPositionInput.value);
+  stickerPositionInput.setAttribute("aria-invalid", String(!validStickerPosition));
+  if (!validStickerPosition) errors.push("Choose a valid sticker placement.");
+
   const allowedFrameworks = ["html", "react", "next", "astro"];
   const validFramework = allowedFrameworks.includes(snippetFrameworkInput.value);
   snippetFrameworkInput.setAttribute("aria-invalid", String(!validFramework));
@@ -251,6 +284,8 @@ function validateInputs(): string | null {
     [cropXInput, "Horizontal position"],
     [cropYInput, "Vertical position"],
     [safeAreaInput, "Maskable safe area"],
+    [logoScaleInput, "Logo scale"],
+    [stickerSizeInput, "Sticker size"],
   ] as const) {
     const valid = validRange(input);
     input.setAttribute("aria-invalid", String(!valid));
@@ -308,6 +343,86 @@ function cropToSquare(bitmap: ImageBitmap): HTMLCanvasElement | OffscreenCanvas 
     size,
     size
   );
+  return canvas;
+}
+
+function getGradientColors(): string[] {
+  return [...gradientStops.querySelectorAll<HTMLInputElement>('input[type="color"]')]
+    .map((input) => input.value);
+}
+
+function renderCompositionCanvas(): HTMLCanvasElement {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+  if (backgroundModeInput.value === "gradient") {
+    const angle = Number(gradientAngleInput.value) * Math.PI / 180;
+    const center = size / 2;
+    const extent = Math.abs(Math.cos(angle)) * center + Math.abs(Math.sin(angle)) * center;
+    const dx = Math.cos(angle) * extent;
+    const dy = Math.sin(angle) * extent;
+    const gradient = ctx.createLinearGradient(center - dx, center - dy, center + dx, center + dy);
+    const colors = getGradientColors();
+    colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+  } else if (backgroundModeInput.value === "image" && backgroundBitmap) {
+    const scale = Math.max(size / backgroundBitmap.width, size / backgroundBitmap.height);
+    const width = backgroundBitmap.width * scale;
+    const height = backgroundBitmap.height * scale;
+    ctx.drawImage(backgroundBitmap, (size - width) / 2, (size - height) / 2, width, height);
+  } else {
+    ctx.fillStyle = bgColorInput.value;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  if (currentSquareCanvas) {
+    const logoSize = size * Number(logoScaleInput.value) / 100;
+    ctx.save();
+    ctx.shadowColor = "rgba(12, 19, 38, 0.16)";
+    ctx.shadowBlur = size * 0.018;
+    ctx.shadowOffsetY = size * 0.008;
+    ctx.drawImage(currentSquareCanvas, (size - logoSize) / 2, (size - logoSize) / 2, logoSize, logoSize);
+    ctx.restore();
+  }
+
+  if (iconTextInput.value.trim()) {
+    ctx.save();
+    ctx.font = `700 ${Math.round(size * 0.12)}px ${iconFontInput.value}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
+    ctx.lineWidth = size * 0.012;
+    ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+    ctx.shadowBlur = size * 0.02;
+    ctx.strokeText(iconTextInput.value.trim(), size / 2, size * 0.83, size * 0.82);
+    ctx.fillStyle = iconTextColorInput.value;
+    ctx.fillText(iconTextInput.value.trim(), size / 2, size * 0.83, size * 0.82);
+    ctx.restore();
+  }
+
+  const stickerSize = size * Number(stickerSizeInput.value) / 100;
+  const placementsByAnchor: Record<string, readonly (readonly [number, number])[]> = {
+    "top-right": [[0.76, 0.23], [0.24, 0.76], [0.78, 0.76], [0.22, 0.23], [0.5, 0.2]],
+    "top-left": [[0.24, 0.23], [0.76, 0.76], [0.22, 0.76], [0.78, 0.23], [0.5, 0.2]],
+    "bottom-right": [[0.76, 0.77], [0.24, 0.24], [0.78, 0.24], [0.22, 0.77], [0.5, 0.8]],
+    "bottom-left": [[0.24, 0.77], [0.76, 0.24], [0.22, 0.24], [0.78, 0.77], [0.5, 0.8]],
+  };
+  const placements = placementsByAnchor[stickerPositionInput.value] ?? placementsByAnchor["top-right"];
+  stickers.slice(0, placements.length).forEach(({ bitmap }, index) => {
+    const [x, y] = placements[index];
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.24)";
+    ctx.shadowBlur = size * 0.018;
+    ctx.drawImage(bitmap, x * size - stickerSize / 2, y * size - stickerSize / 2, stickerSize, stickerSize);
+    ctx.restore();
+  });
+
   return canvas;
 }
 
@@ -443,6 +558,8 @@ function updateDetailsPreview() {
   document.documentElement.style.setProperty("--blue", themeColorInput.value);
   document.getElementById("themeHex")!.textContent = themeColorInput.value;
   document.getElementById("bgHex")!.textContent = bgColorInput.value;
+  document.getElementById("manifestBgHex")!.textContent = manifestBgColorInput.value;
+  document.getElementById("iconTextHex")!.textContent = iconTextColorInput.value;
   snippetCode.textContent = generateSetupSnippet();
   manifestCode.textContent = generateManifest();
   document.getElementById("fileCount")!.textContent = outputFileCount;
@@ -450,28 +567,37 @@ function updateDetailsPreview() {
 }
 
 async function refreshPreview() {
-  if (!sourceBitmap) return;
-  currentSquareCanvas = cropToSquare(sourceBitmap);
-  const [blobs, maskableBlob] = await Promise.all([
-    Promise.all(PNG_SIZES.map((size) => renderPng(currentSquareCanvas!, size, {
-      opaque: size === APPLE_SIZE,
-    }))),
-    renderPng(currentSquareCanvas, 512, { padding: Math.round(512 * (1 - Number(safeAreaInput.value) / 100) / 2) }),
-  ]);
-  previewUrls.forEach((url) => URL.revokeObjectURL(url));
-  previewUrls = [...blobs.map((blob) => URL.createObjectURL(blob)), URL.createObjectURL(maskableBlob)];
-  const urlsBySize = new Map<number, string>(PNG_SIZES.map((size, index) => [size as number, previewUrls[index]]));
-  for (const icon of previewIcons) {
-    const url = urlsBySize.get(Number(icon.dataset.iconSize));
-    if (url) {
-      icon.style.backgroundImage = `url("${url}")`;
-      icon.textContent = "";
+  if (sourceBitmap) currentSquareCanvas = cropToSquare(sourceBitmap);
+  const revision = ++previewRevision;
+  try {
+    const artwork = renderCompositionCanvas();
+    const [blobs, maskableBlob] = await Promise.all([
+      Promise.all(PNG_SIZES.map((size) => renderPng(artwork, size, {
+        opaque: size === APPLE_SIZE,
+      }))),
+      renderPng(artwork, 512, {
+        padding: Math.round(512 * (1 - Number(safeAreaInput.value) / 100) / 2),
+      }),
+    ]);
+    if (revision !== previewRevision) return;
+    previewUrls.forEach((url) => URL.revokeObjectURL(url));
+    previewUrls = [...blobs.map((blob) => URL.createObjectURL(blob)), URL.createObjectURL(maskableBlob)];
+    const urlsBySize = new Map<number, string>(PNG_SIZES.map((size, index) => [size as number, previewUrls[index]]));
+    for (const icon of previewIcons) {
+      const url = urlsBySize.get(Number(icon.dataset.iconSize));
+      if (url) {
+        icon.style.backgroundImage = `url("${url}")`;
+        icon.textContent = "";
+      }
     }
+    const appIcon = previewIcons.find((icon) => icon.dataset.iconSize === "192");
+    if (appIcon) siteIcon.style.backgroundImage = appIcon.style.backgroundImage;
+    maskableIcon.style.backgroundImage = `url("${previewUrls[previewUrls.length - 1]}")`;
+    updateDetailsPreview();
+  } catch (error) {
+    console.error("Could not refresh the icon preview.", error);
+    setStatus("The preview could not be updated. Try a smaller image.", "error");
   }
-  const appIcon = previewIcons.find((icon) => icon.dataset.iconSize === "192");
-  if (appIcon) siteIcon.style.backgroundImage = appIcon.style.backgroundImage;
-  maskableIcon.style.backgroundImage = `url("${previewUrls[previewUrls.length - 1]}")`;
-  updateDetailsPreview();
 }
 
 /* ------------------------------------------------------------------ */
@@ -487,7 +613,7 @@ function generateManifest(): string {
       name,
       short_name: shortName,
       theme_color: themeColorInput.value,
-      background_color: bgColorInput.value,
+      background_color: manifestBgColorInput.value,
       display: displayModeInput.value,
       orientation: orientationInputs.find((input) => input.checked)?.value || "any",
       start_url: startUrlInput.value.trim() || "/",
@@ -565,8 +691,8 @@ function generateReadme(): string {
 /* ------------------------------------------------------------------ */
 
 async function generateAndDownload() {
-  if (!currentSquareCanvas) {
-    setStatus("Choose an image first.", "error");
+  if (!currentSquareCanvas && !iconTextInput.value.trim() && stickers.length === 0) {
+    setStatus("Add an image, text or sticker before generating your icon.", "error");
     return;
   }
 
@@ -587,7 +713,7 @@ async function generateAndDownload() {
 
   try {
     await authorizeCreation();
-    const source = currentSquareCanvas;
+    const source = renderCompositionCanvas();
 
     // 1. Render all PNG sizes in parallel (Pica uses WASM/Worker)
     const [pngBlobs, maskableBlob] = await Promise.all([
@@ -833,6 +959,232 @@ fileInput.addEventListener("change", () => {
   void handleFile(fileInput.files?.[0]);
 });
 
+const setBackgroundControlVisibility = () => {
+  document.getElementById("solidBackgroundControl")!.hidden = backgroundModeInput.value !== "solid";
+  document.getElementById("gradientBackgroundControl")!.hidden = backgroundModeInput.value !== "gradient";
+  document.getElementById("imageBackgroundControl")!.hidden = backgroundModeInput.value !== "image";
+};
+
+let compositionRefreshTimer = 0;
+const scheduleCompositionRefresh = () => {
+  window.clearTimeout(compositionRefreshTimer);
+  compositionRefreshTimer = window.setTimeout(() => void refreshPreview(), 80);
+};
+
+const refreshValidationFeedback = () => {
+  if (!validationAttempted) return;
+  const validationError = validateInputs();
+  if (validationError) {
+    setStatus(validationError, "error");
+  } else {
+    validationAttempted = false;
+    setStatus("Image ready. Adjust details and generate.", "success");
+  }
+};
+
+const refreshDesignStatus = () => {
+  if (validationAttempted) {
+    refreshValidationFeedback();
+    return;
+  }
+  if (sourceBitmap) {
+    setStatus("Image ready. Adjust details and generate.", "success");
+  } else if (iconTextInput.value.trim() || stickers.length > 0) {
+    setStatus("Design ready. Add an app name and generate.", "success");
+  } else {
+    setStatus("Add an image, text or sticker to start designing.");
+  }
+};
+
+const syncGradientStopControls = () => {
+  const stops = [...gradientStops.querySelectorAll<HTMLInputElement>('input[type="color"]')];
+  gradientStops.querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
+    button.disabled = stops.length <= 2;
+  });
+  addGradientStopButton.disabled = stops.length >= 5;
+};
+
+const updateStickerList = () => {
+  stickerList.replaceChildren();
+  if (stickers.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "empty-stickers";
+    empty.textContent = "No stickers yet";
+    stickerList.append(empty);
+    return;
+  }
+  for (const sticker of stickers) {
+    const row = document.createElement("div");
+    row.className = "sticker-item";
+    const name = document.createElement("span");
+    name.textContent = sticker.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove sticker ${sticker.name}`);
+    remove.addEventListener("click", () => {
+      const index = stickers.findIndex((entry) => entry.id === sticker.id);
+      if (index < 0) return;
+      stickers[index].bitmap.close();
+      stickers.splice(index, 1);
+      updateStickerList();
+      refreshDesignStatus();
+      scheduleCompositionRefresh();
+    });
+    row.append(name, remove);
+    stickerList.append(row);
+  }
+};
+
+const replaceGradientStops = (colors: string[]) => {
+  gradientStops.replaceChildren();
+  colors.forEach((color, index) => {
+    const label = document.createElement("label");
+    label.className = "gradient-stop";
+    const title = document.createElement("span");
+    title.textContent = index === 0 ? "Start" : index === colors.length - 1 ? "End" : `Stop ${index + 1}`;
+    const input = document.createElement("input");
+    input.type = "color";
+    input.value = color;
+    input.setAttribute("aria-label", `Gradient ${title.textContent.toLowerCase()} colour`);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Remove gradient stop ${index + 1}`);
+    remove.addEventListener("click", () => {
+      if (gradientStops.querySelectorAll('input[type="color"]').length <= 2) return;
+      const updated = getGradientColors();
+      updated.splice(index, 1);
+      replaceGradientStops(updated);
+      scheduleCompositionRefresh();
+    });
+    label.append(title, input, remove);
+    gradientStops.append(label);
+  });
+  syncGradientStopControls();
+};
+
+backgroundModeInput.addEventListener("change", () => {
+  setBackgroundControlVisibility();
+  updateDetailsPreview();
+  refreshValidationFeedback();
+  refreshDesignStatus();
+  scheduleCompositionRefresh();
+});
+bgColorInput.addEventListener("input", () => {
+  document.getElementById("bgHex")!.textContent = bgColorInput.value;
+});
+gradientStops.addEventListener("input", (event) => {
+  if ((event.target as HTMLElement).matches('input[type="color"]')) scheduleCompositionRefresh();
+});
+addGradientStopButton.addEventListener("click", () => {
+  const colors = getGradientColors();
+  if (colors.length >= 5) return;
+  const firstHex = colors[colors.length - 2] ?? "#000000";
+  const secondHex = colors[colors.length - 1] ?? "#ffffff";
+  const midpoint = [1, 3, 5]
+    .map((offset) => {
+      const first = Number.parseInt(firstHex.slice(offset, offset + 2), 16);
+      const second = Number.parseInt(secondHex.slice(offset, offset + 2), 16);
+      return Math.round((first + second) / 2).toString(16).padStart(2, "0");
+    })
+    .join("");
+  colors.splice(colors.length - 1, 0, `#${midpoint}`);
+  replaceGradientStops(colors);
+  scheduleCompositionRefresh();
+});
+gradientAngleInput.addEventListener("input", () => {
+  document.getElementById("gradientAngleValue")!.textContent = `${gradientAngleInput.value}°`;
+  scheduleCompositionRefresh();
+});
+backgroundImageButton.addEventListener("click", () => backgroundImageInput.click());
+backgroundImageInput.addEventListener("change", async () => {
+  const file = backgroundImageInput.files?.[0];
+  backgroundImageInput.value = "";
+  if (!file) return;
+  if (file.size === 0 || file.size > MAX_FILE_SIZE || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    setStatus("Choose a PNG, JPEG or WebP background under 10 MB.", "error");
+    return;
+  }
+  try {
+    const bitmap = await loadBitmap(file);
+    if (bitmap.width < 1 || bitmap.height < 1 || bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
+      bitmap.close();
+      throw new Error("Background image dimensions are invalid or too large.");
+    }
+    backgroundBitmap?.close();
+    backgroundBitmap = bitmap;
+    backgroundImageName.textContent = file.name;
+    backgroundModeInput.value = "image";
+    setBackgroundControlVisibility();
+    updateDetailsPreview();
+    refreshValidationFeedback();
+    refreshDesignStatus();
+    scheduleCompositionRefresh();
+  } catch (error) {
+    console.error("Background image could not be loaded.", error);
+    setStatus("Could not process that background image. Try another file.", "error");
+  }
+});
+document.querySelectorAll<HTMLButtonElement>("[data-template]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const templates: Record<string, { colors: string[]; theme: string }> = {
+      aurora: { colors: ["#635bff", "#ff7a90"], theme: "#635bff" },
+      sunset: { colors: ["#ff6b4a", "#ffbf5e"], theme: "#f15b42" },
+      ocean: { colors: ["#087eaa", "#56d9c5"], theme: "#087eaa" },
+      mono: { colors: ["#111827", "#64748b"], theme: "#334155" },
+    };
+    const template = templates[button.dataset.template ?? ""];
+    if (!template) return;
+    document.querySelectorAll("[data-template]").forEach((item) => item.classList.toggle("is-selected", item === button));
+    backgroundModeInput.value = "gradient";
+    themeColorInput.value = template.theme;
+    replaceGradientStops(template.colors);
+    setBackgroundControlVisibility();
+    updateDetailsPreview();
+    refreshValidationFeedback();
+    scheduleCompositionRefresh();
+  });
+});
+addStickerButton.addEventListener("click", () => stickerInput.click());
+stickerInput.addEventListener("change", async () => {
+  const files = [...(stickerInput.files ?? [])];
+  stickerInput.value = "";
+  if (stickers.length + files.length > 5) {
+    setStatus("Add up to five stickers to one icon.", "error");
+    return;
+  }
+  for (const file of files) {
+    if (file.size === 0 || file.size > MAX_FILE_SIZE || !["image/png", "image/jpeg", "image/svg+xml", "image/webp"].includes(file.type)) {
+      setStatus(`Could not add ${file.name}. Use a PNG, JPEG, SVG or WebP under 10 MB.`, "error");
+      continue;
+    }
+    try {
+      const bitmap = await loadBitmap(file);
+      if (bitmap.width < 1 || bitmap.height < 1 || bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
+        bitmap.close();
+        throw new Error("Sticker dimensions are invalid or too large.");
+      }
+      stickers.push({ id: nextStickerId++, name: file.name, bitmap });
+    } catch (error) {
+      console.error(`Sticker image could not be loaded: ${file.name}`, error);
+      setStatus(`Could not process ${file.name}. Try another image.`, "error");
+    }
+  }
+  updateStickerList();
+  refreshDesignStatus();
+  scheduleCompositionRefresh();
+});
+stickerSizeInput.addEventListener("input", () => {
+  document.getElementById("stickerSizeValue")!.textContent = `${stickerSizeInput.value}%`;
+  scheduleCompositionRefresh();
+});
+stickerPositionInput.addEventListener("change", scheduleCompositionRefresh);
+logoScaleInput.addEventListener("input", () => {
+  document.getElementById("logoScaleValue")!.textContent = `${logoScaleInput.value}%`;
+  scheduleCompositionRefresh();
+});
+
 ["dragenter", "dragover"].forEach((event) =>
   dropZone.addEventListener(event, (e) => {
     e.preventDefault();
@@ -887,9 +1239,10 @@ copyManifest.addEventListener("click", async () => {
   }
 });
 
-[appNameInput, shortNameInput, themeColorInput, bgColorInput, startUrlInput, displayModeInput, snippetFrameworkInput, ...orientationInputs].forEach((input) =>
+[appNameInput, shortNameInput, themeColorInput, bgColorInput, manifestBgColorInput, startUrlInput, displayModeInput, snippetFrameworkInput, ...orientationInputs].forEach((input) =>
   input.addEventListener("input", () => {
-    const validationError = validateInputs();
+    const shouldValidate = input === appNameInput || input === shortNameInput || validationAttempted;
+    const validationError = shouldValidate ? validateInputs() : null;
     if (validationAttempted) {
       if (validationError) {
         setStatus(validationError, "error");
@@ -899,8 +1252,18 @@ copyManifest.addEventListener("click", async () => {
       }
     }
     updateDetailsPreview();
+    if (input === bgColorInput) scheduleCompositionRefresh();
   })
 );
+
+[iconTextColorInput, iconTextInput, iconFontInput].forEach((input) => {
+  input.addEventListener("input", () => {
+    updateDetailsPreview();
+    if (input === iconTextInput) refreshDesignStatus();
+    scheduleCompositionRefresh();
+  });
+  input.addEventListener("change", scheduleCompositionRefresh);
+});
 
 let cropRefreshTimer = 0;
 [cropZoomInput, cropXInput, cropYInput].forEach((input) => input.addEventListener("input", () => {
@@ -917,6 +1280,11 @@ safeAreaInput.addEventListener("input", () => {
   cropRefreshTimer = window.setTimeout(() => void refreshPreview(), 100);
 });
 
+setBackgroundControlVisibility();
+replaceGradientStops(getGradientColors());
+updateStickerList();
+void refreshPreview();
+
 copySnippet.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(generateSetupSnippet());
@@ -929,5 +1297,7 @@ copySnippet.addEventListener("click", async () => {
 
 window.addEventListener("beforeunload", () => {
   if (sourceBitmap) sourceBitmap.close();
+  if (backgroundBitmap) backgroundBitmap.close();
+  stickers.forEach(({ bitmap }) => bitmap.close());
   previewUrls.forEach((url) => URL.revokeObjectURL(url));
 });

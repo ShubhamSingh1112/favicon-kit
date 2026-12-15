@@ -2,6 +2,15 @@
 
 A browser-based favicon generator with a Netlify-hosted Favicon Finder API.
 
+## Icon studio
+
+Create an icon from an uploaded logo, custom text, or sticker images. Choose a
+solid, image, or multi-stop gradient background; adjust the typeface, logo size,
+and sticker placement; then preview the generated favicon and app-icon sizes
+before downloading the complete kit. Templates provide quick starting palettes.
+Image composition and export happen in the browser, so source images stay on
+your device.
+
 ## Favicon Finder API
 
 After deploying the project to Netlify, request an icon with:
