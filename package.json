@@ -4,23 +4,28 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/astro.mjs dev",
-    "build": "node scripts/astro.mjs build && node scripts/types.mjs",
-    "preview": "node scripts/astro.mjs preview",
+    "dev": "bun scripts/astro.mjs dev",
+    "build": "bun scripts/astro.mjs build && bun scripts/types.mjs",
+    "preview": "bun scripts/astro.mjs preview",
     "test:api": "node --experimental-strip-types --test tests/icon.test.ts tests/quota.test.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
     "@types/pica": "^9.0.5",
+    "playwright": "^1.66.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
     "client-zip": "^2.5.1",
+    "gsap": "^3.15.1",
     "icojs": "^1.0.1",
+    "lenis": "^1.3.30",
     "lucide-astro": "^0.556.0",
-    "pica": "^10.0.3"
+    "pica": "^10.0.3",
+    "tailwindcss": "^4.3.5"
   }
 }

@@ -1,17 +1,30 @@
 import Pica from "pica";
 import { downloadZip } from "client-zip";
 import { encodeIco } from "icojs";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
 import { outputFiles, type OutputFileName } from "./data/output-files";
 import "./finder";
 import {
   authConfigured,
-  authorizeCreation,
   getAuthClient,
   getCurrentSession,
   onAuthStateChange,
   QuotaExceededError,
   QuotaServiceError,
 } from "./auth";
+
+gsap.registerPlugin(ScrollTrigger);
+
+const lenis = new Lenis({
+  duration: 1.1,
+  smoothWheel: true,
+  wheelMultiplier: 0.9,
+});
+lenis.on("scroll", ScrollTrigger.update);
+gsap.ticker.add((time) => lenis.raf(time * 1000));
+gsap.ticker.lagSmoothing(0);
 
 /* ------------------------------------------------------------------ */
 /*  DOM references                                                     */
@@ -54,9 +67,8 @@ const siteTitle = document.getElementById("siteTitle") as HTMLElement;
 const snippetCode = document.getElementById("snippetCode") as HTMLElement;
 const copySnippet = document.getElementById("copySnippet") as HTMLButtonElement;
 const themeToggle = document.getElementById("themeToggle") as HTMLButtonElement;
-const themeIcon = themeToggle.querySelector(".theme-icon") as HTMLElement;
 const themeLabel = themeToggle.querySelector(".theme-label") as HTMLElement;
-const brandLogo = document.querySelector<HTMLImageElement>(".brand-logo")!;
+const brandLogo = document.querySelector<HTMLImageElement>(".brand-logo");
 const steps = [...document.querySelectorAll<HTMLElement>(".steps [data-step]")];
 const mobileMenu = document.getElementById("mobileMenu") as HTMLButtonElement;
 const mainNav = document.querySelector<HTMLElement>(".main-nav")!;
@@ -146,6 +158,9 @@ let previewUrls: string[] = [];
 let generatedFiles: { name: OutputFileName; input: Blob | string }[] = [];
 let previewRevision = 0;
 let nextStickerId = 0;
+type StudioLayer = { x: number; y: number; size: number; rotation: number };
+const logoLayer: StudioLayer = { x: 256, y: 256, size: 368, rotation: 0 };
+const textLayer: StudioLayer = { x: 256, y: 425, size: 62, rotation: 0 };
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -162,9 +177,8 @@ function updateThemeControl() {
   const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   themeToggle.setAttribute("aria-label", `Switch to ${nextThemeLabel} mode`);
   themeToggle.title = `Switch to ${nextThemeLabel} mode`;
-  themeIcon.textContent = isDark ? "☀" : "☾";
   themeLabel.textContent = `${isDark ? "Light" : "Dark"} mode`;
-  brandLogo.src = isDark ? "/FaviconKit-logo.svg" : "/FaviconKit-logo-black.svg";
+  if (brandLogo) brandLogo.src = isDark ? "/FaviconKit-logo.svg" : "/FaviconKit-logo-black.svg";
   themeColorMeta?.setAttribute("content", isDark ? "#0b1020" : "#f3f6ff");
 }
 
@@ -184,13 +198,25 @@ function setCurrentStep(currentStep: number) {
 
 themeToggle.addEventListener("click", () => {
   const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = nextTheme;
-  try {
-    localStorage.setItem("favicon-kit-theme", nextTheme);
-  } catch {
-    console.warn("Theme preference could not be saved in this browser.");
+  const applyTheme = () => {
+    document.documentElement.dataset.theme = nextTheme;
+    try {
+      localStorage.setItem("favicon-kit-theme", nextTheme);
+    } catch {
+      console.warn("Theme preference could not be saved in this browser.");
+    }
+    updateThemeControl();
+  };
+  const transitionDocument = document as Document & {
+    startViewTransition?: (update: () => void) => unknown;
+  };
+  if (transitionDocument.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const rect = themeToggle.getBoundingClientRect();
+    document.documentElement.style.setProperty("--theme-origin", `${rect.left + rect.width / 2}px ${rect.top + rect.height / 2}px`);
+    transitionDocument.startViewTransition.call(document, applyTheme);
+  } else {
+    applyTheme();
   }
-  updateThemeControl();
 });
 try {
   const savedTheme = localStorage.getItem("favicon-kit-theme");
@@ -381,18 +407,22 @@ function renderCompositionCanvas(): HTMLCanvasElement {
   }
 
   if (currentSquareCanvas) {
-    const logoSize = size * Number(logoScaleInput.value) / 100;
+    const logoSize = logoLayer.size * Number(logoScaleInput.value) / 72;
     ctx.save();
+    ctx.translate(logoLayer.x, logoLayer.y);
+    ctx.rotate(logoLayer.rotation);
     ctx.shadowColor = "rgba(12, 19, 38, 0.16)";
     ctx.shadowBlur = size * 0.018;
     ctx.shadowOffsetY = size * 0.008;
-    ctx.drawImage(currentSquareCanvas, (size - logoSize) / 2, (size - logoSize) / 2, logoSize, logoSize);
+    ctx.drawImage(currentSquareCanvas, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
     ctx.restore();
   }
 
   if (iconTextInput.value.trim()) {
     ctx.save();
-    ctx.font = `700 ${Math.round(size * 0.12)}px ${iconFontInput.value}`;
+    ctx.translate(textLayer.x, textLayer.y);
+    ctx.rotate(textLayer.rotation);
+    ctx.font = `700 ${textLayer.size}px ${iconFontInput.value}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -400,9 +430,9 @@ function renderCompositionCanvas(): HTMLCanvasElement {
     ctx.lineWidth = size * 0.012;
     ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
     ctx.shadowBlur = size * 0.02;
-    ctx.strokeText(iconTextInput.value.trim(), size / 2, size * 0.83, size * 0.82);
+    ctx.strokeText(iconTextInput.value.trim(), 0, 0, size * 0.82);
     ctx.fillStyle = iconTextColorInput.value;
-    ctx.fillText(iconTextInput.value.trim(), size / 2, size * 0.83, size * 0.82);
+    ctx.fillText(iconTextInput.value.trim(), 0, 0, size * 0.82);
     ctx.restore();
   }
 
@@ -566,11 +596,106 @@ function updateDetailsPreview() {
   document.querySelector<HTMLElement>(".contents-count")!.textContent = outputFileCount;
 }
 
+function contrastRatio(foreground: string, background: string) {
+  const luminance = (hex: string) => {
+    const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255);
+    const linear = channels.map((channel) =>
+      channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+    );
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  };
+  const foregroundLuminance = luminance(foreground);
+  const backgroundLuminance = luminance(background);
+  return (Math.max(foregroundLuminance, backgroundLuminance) + 0.05)
+    / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
+}
+
+function updateContrastPreview() {
+  let background = bgColorInput.value;
+  if (backgroundModeInput.value === "gradient") background = getGradientColors()[0] ?? background;
+  const ratio = contrastRatio(iconTextColorInput.value, background);
+  const ratioElement = document.getElementById("contrastRatio");
+  const statusElement = document.getElementById("contrastStatus");
+  if (ratioElement) ratioElement.textContent = `${ratio.toFixed(1)}:1`;
+  if (statusElement) {
+    statusElement.textContent = ratio >= 7
+      ? "AAA · Excellent at 16px"
+      : ratio >= 4.5
+        ? "AA · Good at 16px"
+        : "Warning · Low contrast";
+    statusElement.style.color = ratio >= 4.5 ? "#4eab86" : "#d85d75";
+  }
+}
+
+let selectedStudioLayer: "logo" | "text" = "logo";
+let safeZoneVisible = false;
+let studioInteraction: "move" | "resize" | "rotate" | null = null;
+let studioSnapshot: StudioLayer[] = [];
+const studioRedo: StudioLayer[] = [];
+
+function snapshotStudioLayers() {
+  studioSnapshot.push({ ...logoLayer }, { ...textLayer });
+  if (studioSnapshot.length > 40) studioSnapshot.shift();
+  studioRedo.length = 0;
+}
+
+function getSelectedStudioLayer() {
+  return selectedStudioLayer === "logo" ? logoLayer : textLayer;
+}
+
+function drawInteractiveStudioCanvas(artwork: HTMLCanvasElement) {
+  const canvas = document.getElementById("studioCanvas") as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.drawImage(artwork, 0, 0);
+
+  if (safeZoneVisible) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.72)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.arc(256, 256, 204.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const layer = getSelectedStudioLayer();
+  ctx.save();
+  ctx.translate(layer.x, layer.y);
+  ctx.rotate(layer.rotation);
+  ctx.strokeStyle = "#777fe8";
+  ctx.fillStyle = "#ffffff";
+  ctx.lineWidth = 3;
+  const half = layer.size / 2;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(-half, -half, layer.size, layer.size);
+  ctx.setLineDash([]);
+  for (const [x, y] of [[-half, -half], [half, -half], [half, half], [-half, half]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, -half);
+  ctx.lineTo(0, -half - 34);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -half - 34, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 async function refreshPreview() {
   if (sourceBitmap) currentSquareCanvas = cropToSquare(sourceBitmap);
   const revision = ++previewRevision;
   try {
     const artwork = renderCompositionCanvas();
+    drawInteractiveStudioCanvas(artwork);
     const [blobs, maskableBlob] = await Promise.all([
       Promise.all(PNG_SIZES.map((size) => renderPng(artwork, size, {
         opaque: size === APPLE_SIZE,
@@ -590,6 +715,7 @@ async function refreshPreview() {
         icon.textContent = "";
       }
     }
+
     const appIcon = previewIcons.find((icon) => icon.dataset.iconSize === "192");
     if (appIcon) siteIcon.style.backgroundImage = appIcon.style.backgroundImage;
     maskableIcon.style.backgroundImage = `url("${previewUrls[previewUrls.length - 1]}")`;
@@ -712,7 +838,6 @@ async function generateAndDownload() {
   setStatus("Generating assets…");
 
   try {
-    await authorizeCreation();
     const source = renderCompositionCanvas();
 
     // 1. Render all PNG sizes in parallel (Pica uses WASM/Worker)
@@ -808,6 +933,7 @@ async function generateAndDownload() {
   } finally {
     generateBtn.disabled = false;
     generateBtn.classList.remove("is-loading");
+    copySnippet.disabled = false;
     generateBtn.querySelector("span")!.textContent = "Generate ZIP";
   }
 }
@@ -935,11 +1061,17 @@ pickBtn.addEventListener("click", () => fileInput.click());
 mobileMenu.addEventListener("click", () => {
   const expanded = mobileMenu.getAttribute("aria-expanded") === "true";
   mobileMenu.setAttribute("aria-expanded", String(!expanded));
+  mobileMenu.setAttribute("aria-label", expanded ? "Open navigation" : "Close navigation");
   mainNav.classList.toggle("mobile-open", !expanded);
+  if (!expanded) {
+    const activeLink = mainNav.querySelector<HTMLAnchorElement>("a.active");
+    if (activeLink) requestAnimationFrame(() => updateNavPill(activeLink));
+  }
 });
 mainNav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
   mainNav.classList.remove("mobile-open");
   mobileMenu.setAttribute("aria-expanded", "false");
+  mobileMenu.setAttribute("aria-label", "Open navigation");
 }));
 let navUpdateScheduled = false;
 window.addEventListener("scroll", () => {
@@ -1283,6 +1415,20 @@ safeAreaInput.addEventListener("input", () => {
 setBackgroundControlVisibility();
 replaceGradientStops(getGradientColors());
 updateStickerList();
+document.getElementById("autoFixContrast")?.addEventListener("click", () => {
+  let background = bgColorInput.value;
+  if (backgroundModeInput.value === "gradient") background = getGradientColors()[0] ?? background;
+  iconTextColorInput.value = contrastRatio("#ffffff", background) >= contrastRatio("#111827", background)
+    ? "#ffffff"
+    : "#111827";
+  document.getElementById("iconTextHex")!.textContent = iconTextColorInput.value;
+  updateContrastPreview();
+  scheduleCompositionRefresh();
+});
+iconTextColorInput.addEventListener("input", updateContrastPreview);
+bgColorInput.addEventListener("input", updateContrastPreview);
+gradientStops.addEventListener("input", updateContrastPreview);
+updateContrastPreview();
 void refreshPreview();
 
 copySnippet.addEventListener("click", async () => {
@@ -1294,6 +1440,244 @@ copySnippet.addEventListener("click", async () => {
     setStatus("Clipboard access is unavailable in this browser.", "error");
   }
 });
+
+generateBtn.disabled = false;
+generateBtn.classList.remove("is-loading");
+
+document.querySelectorAll<HTMLButtonElement>(".tool-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".tool-button").forEach((item) => item.classList.toggle("active", item === button));
+    document.querySelectorAll<HTMLElement>(".drawer-panel").forEach((panel) => {
+      panel.classList.toggle("active", panel.dataset.panel === button.dataset.drawer);
+    });
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>(".preview-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".preview-tab").forEach((item) => item.classList.toggle("active", item === tab));
+    document.querySelectorAll<HTMLElement>(".preview-pane").forEach((pane) => {
+      pane.classList.toggle("active", pane.dataset.pane === tab.dataset.preview);
+    });
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>("[data-framework]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    snippetFrameworkInput.value = tab.dataset.framework === "react" ? "react" : tab.dataset.framework === "next" ? "next" : tab.dataset.framework === "astro" ? "astro" : "html";
+    document.querySelectorAll("[data-framework]").forEach((item) => item.classList.toggle("active", item === tab));
+    snippetCode.textContent = generateSetupSnippet();
+  });
+});
+
+document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((link) => {
+  link.addEventListener("click", () => {
+    document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((item) => item.classList.toggle("active", item === link));
+  });
+});
+
+const navPill = document.querySelector<HTMLElement>(".nav-pill");
+const updateNavPill = (link: HTMLAnchorElement) => {
+  if (!navPill) return;
+  navPill.style.width = `${link.offsetWidth}px`;
+  navPill.style.transform = `translateX(${link.offsetLeft - 5}px)`;
+};
+document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((link, index) => {
+  link.addEventListener("click", () => updateNavPill(link));
+  if (index === 0) requestAnimationFrame(() => updateNavPill(link));
+});
+window.addEventListener("resize", () => {
+  const activeLink = document.querySelector<HTMLAnchorElement>(".main-nav a.active");
+  if (activeLink) updateNavPill(activeLink);
+});
+
+const studioCanvas = document.getElementById("studioCanvas") as HTMLCanvasElement | null;
+const canvasFrame = document.querySelector<HTMLElement>(".canvas-clay-frame");
+
+function canvasPoint(event: PointerEvent) {
+  if (!studioCanvas) return { x: 256, y: 256 };
+  const rect = studioCanvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * (512 / rect.width),
+    y: (event.clientY - rect.top) * (512 / rect.height),
+  };
+}
+
+if (studioCanvas) {
+  studioCanvas.addEventListener("pointerdown", (event) => {
+    const point = canvasPoint(event);
+    const layer = getSelectedStudioLayer();
+    const half = layer.size / 2;
+    const topHandle = { x: layer.x, y: layer.y - half - 34 };
+    const corner = layer.x + half;
+    if (Math.hypot(point.x - topHandle.x, point.y - topHandle.y) < 24) {
+      studioInteraction = "rotate";
+      snapshotStudioLayers();
+    } else if (Math.hypot(point.x - corner, point.y - (layer.y + half)) < 24) {
+      studioInteraction = "resize";
+      snapshotStudioLayers();
+    } else {
+      selectedStudioLayer =
+        Math.hypot(point.x - logoLayer.x, point.y - logoLayer.y) <= logoLayer.size / 2
+          ? "logo"
+          : "text";
+      studioInteraction = "move";
+      snapshotStudioLayers();
+    }
+    studioCanvas.setPointerCapture(event.pointerId);
+  });
+
+  studioCanvas.addEventListener("pointermove", (event) => {
+    if (!studioInteraction) return;
+    const point = canvasPoint(event);
+    const layer = getSelectedStudioLayer();
+    if (studioInteraction === "move") {
+      let nextX = Math.max(0, Math.min(512, point.x));
+      let nextY = Math.max(0, Math.min(512, point.y));
+      canvasFrame?.classList.remove("snap-x", "snap-y");
+      if (Math.abs(nextX - 256) < 14) {
+        nextX = 256;
+        canvasFrame?.classList.add("snap-x");
+      }
+      if (Math.abs(nextY - 256) < 14) {
+        nextY = 256;
+        canvasFrame?.classList.add("snap-y");
+      }
+      layer.x = nextX;
+      layer.y = nextY;
+    } else if (studioInteraction === "resize") {
+      layer.size = Math.max(36, Math.min(460, Math.hypot(point.x - layer.x, point.y - layer.y) * 2));
+    } else if (studioInteraction === "rotate") {
+      layer.rotation = Math.atan2(point.y - layer.y, point.x - layer.x) + Math.PI / 2;
+    }
+    void refreshPreview();
+  });
+
+  const endCanvasInteraction = () => {
+    studioInteraction = null;
+    canvasFrame?.classList.remove("snap-x", "snap-y");
+  };
+  studioCanvas.addEventListener("pointerup", endCanvasInteraction);
+  studioCanvas.addEventListener("pointercancel", endCanvasInteraction);
+}
+
+document.getElementById("undoCanvas")?.addEventListener("click", () => {
+  if (studioSnapshot.length === 0) return;
+  const text = studioSnapshot.pop()!;
+  const logo = studioSnapshot.pop()!;
+  studioRedo.push({ ...logoLayer }, { ...textLayer });
+  Object.assign(logoLayer, logo);
+  Object.assign(textLayer, text);
+  void refreshPreview();
+});
+document.getElementById("redoCanvas")?.addEventListener("click", () => {
+  if (studioRedo.length < 2) return;
+  const text = studioRedo.pop()!;
+  const logo = studioRedo.pop()!;
+  studioSnapshot.push({ ...logoLayer }, { ...textLayer });
+  Object.assign(logoLayer, logo);
+  Object.assign(textLayer, text);
+  void refreshPreview();
+});
+document.getElementById("centerLayer")?.addEventListener("click", () => {
+  const layer = getSelectedStudioLayer();
+  snapshotStudioLayers();
+  layer.x = 256;
+  layer.y = selectedStudioLayer === "text" ? 425 : 256;
+  void refreshPreview();
+});
+document.getElementById("autoTrim")?.addEventListener("click", () => {
+  snapshotStudioLayers();
+  logoLayer.x = 256;
+  logoLayer.y = 256;
+  logoLayer.size = Math.min(410, logoLayer.size);
+  void refreshPreview();
+});
+document.getElementById("toggleSafeZone")?.addEventListener("click", (event) => {
+  safeZoneVisible = !safeZoneVisible;
+  (event.currentTarget as HTMLElement).classList.toggle("active", safeZoneVisible);
+  void refreshPreview();
+});
+document.getElementById("variantToggle")?.addEventListener("click", (event) => {
+  const dark = document.documentElement.dataset.theme === "dark";
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  (event.currentTarget as HTMLElement).classList.toggle("active", !dark);
+  updateThemeControl();
+  void refreshPreview();
+});
+
+const heroShowcase = document.querySelector<HTMLElement>(".hero-showcase");
+if (heroShowcase) {
+  const hero = heroShowcase.closest<HTMLElement>(".hero");
+  const stage = heroShowcase.querySelector<HTMLElement>(".showcase-stage");
+  const icons = stage?.querySelectorAll<HTMLElement>(".floating-icon");
+  const heroCopy = hero?.querySelector<HTMLElement>(".hero-copy");
+  const heroCta = heroCopy?.querySelector<HTMLElement>(".clay-button");
+  const parallaxTarget = hero ?? heroShowcase;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (stage && icons?.length) {
+    if (!reducedMotion) {
+      parallaxTarget.addEventListener("pointermove", (event) => {
+        const rect = parallaxTarget.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width - 0.5;
+        const y = (event.clientY - rect.top) / rect.height - 0.5;
+        icons.forEach((icon, index) => {
+          const depth = 0.7 + index * 0.12;
+          gsap.to(icon, {
+            rotationY: x * 18 * depth,
+            rotationX: y * -16 * depth,
+            transformPerspective: 900,
+            duration: 0.45,
+            ease: "power2.out",
+            overwrite: "auto",
+          });
+        });
+      });
+      parallaxTarget.addEventListener("pointerleave", () => {
+        gsap.to(icons, { rotationX: 0, rotationY: 0, duration: 0.7, ease: "power2.out" });
+      });
+      icons.forEach((icon) => {
+        icon.addEventListener("click", () => {
+          gsap.fromTo(icon, { scale: 1 }, { scale: 1.18, duration: 0.18, repeat: 1, yoyo: true, ease: "power1.inOut" });
+        });
+      });
+
+      if (hero && heroCopy && heroCta) {
+        const lineGap = () => Math.min(16, Math.max(4, (stage.clientWidth - [...icons].reduce((sum, icon) => sum + icon.offsetWidth, 0)) / (icons.length - 1)));
+        const lineStart = () => {
+          const totalWidth = [...icons].reduce((sum, icon) => sum + icon.offsetWidth, 0) + lineGap() * (icons.length - 1);
+          return (stage.clientWidth - totalWidth) / 2;
+        };
+        gsap.timeline({
+          scrollTrigger: {
+            trigger: hero,
+            start: "top top",
+            end: "+=70%",
+            scrub: 1,
+            pin: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+          },
+        })
+          .set(heroCta, { pointerEvents: "none" }, 0.01)
+          .set(heroCta, { pointerEvents: "auto" }, 0)
+          .to(heroCopy, { y: -90, opacity: 0, ease: "none" }, 0)
+          .to(icons, {
+            x: (index, icon) => lineStart() + [...icons].slice(0, index).reduce((sum, previous) => sum + previous.offsetWidth + lineGap(), 0) - icon.offsetLeft,
+            y: (_index, icon) => stage.clientHeight * 0.76 - icon.offsetTop - icon.offsetHeight / 2,
+            rotationZ: 0,
+            ease: "none",
+          }, 0);
+      }
+    } else {
+      icons.forEach((icon) => {
+        icon.addEventListener("click", () => {
+          gsap.fromTo(icon, { scale: 1 }, { scale: 1.06, duration: 0.12, repeat: 1, yoyo: true, ease: "power1.inOut" });
+        });
+      });
+    }
+  }
+}
 
 window.addEventListener("beforeunload", () => {
   if (sourceBitmap) sourceBitmap.close();

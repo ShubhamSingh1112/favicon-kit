@@ -1,34 +1,32 @@
 ---
 import "../style.css";
+import { outputFiles } from "../data/output-files";
 import {
-  ArrowDown,
-  ChevronDown,
-  ChevronRight,
-  CircleHelp,
-  Code2,
-  Copy,
+  Aperture,
+  ArrowRight,
+  Braces,
+  CircleDashed,
+  Contrast,
+  Crop,
   Download,
-  FileCode2,
-  FileJson,
-  FileText,
-  Github,
-  Image,
-  ImagePlus,
-  Instagram,
-  Layers3,
-  Linkedin,
-  LockKeyhole,
+  Grid2x2,
+  Heart,
+  Leaf,
+  LocateFixed,
+  Menu,
   Moon,
   Palette,
-  Smartphone,
+  Plus,
+  Redo2,
   Sparkles,
-  WandSparkles,
-  Zap,
+  Sticker,
+  Sun,
+  Type,
+  Undo2,
+  Upload,
+  X,
 } from "lucide-astro";
-import { outputFiles } from "../data/output-files";
 
-const fileIcons = { Image, Smartphone, FileJson, FileCode2, Code2, FileText };
-const files = outputFiles.map((file) => ({ ...file, icon: fileIcons[file.icon] }));
 const supabaseConnectOrigin = import.meta.env.PUBLIC_SUPABASE_URL
   ? new URL(import.meta.env.PUBLIC_SUPABASE_URL).origin
   : "";
@@ -38,195 +36,271 @@ const supabaseConnectOrigin = import.meta.env.PUBLIC_SUPABASE_URL
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f3f6ff" />
+    <meta name="theme-color" content="#F2F4FA" />
     <meta http-equiv="Content-Security-Policy" content={`default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${supabaseConnectOrigin}; form-action 'self';`} />
     <script is:inline src="/theme-init.js"></script>
-    <link rel="icon" type="image/svg+xml" href="/FaviconKit-logo-black.svg" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" sizes="16x16 32x32" />
-    <link rel="icon" type="image/png" href="/favicon-32x32.png" sizes="32x32" />
-    <link rel="icon" type="image/png" href="/favicon-16x16.png" sizes="16x16" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="icon" type="image/svg+xml" href="/FaviconKit-logo.svg" />
     <link rel="manifest" href="/site.webmanifest" />
-    <title>Favicon Kit — Generate icons and find any site's favicon</title>
-    <meta name="description" content="Generate a complete favicon kit in your browser or find any site's icon with a simple API. Your uploaded images stay on your device." />
+    <title>Favicon Kit — Tactile icon studio</title>
   </head>
   <body>
-    <header class="topbar page-width">
-      <a class="brand" href="#home" aria-label="Favicon Kit home"><img class="brand-logo" src="/FaviconKit-logo-black.svg" alt="" /><span>favicon<span class="brand-light">kit</span></span></a>
-      <nav class="main-nav" aria-label="Main navigation"><a class="active" href="#home" aria-current="location">Home</a><a href="#finder">Favicon API</a><a href="#features">Features</a><a href="#examples">Preview</a><a href="#setup-guide">Setup guide</a></nav>
-      <div class="top-actions"><span class="privacy"><i></i> Files stay on your device</span><button id="authTrigger" class="auth-trigger" type="button">Sign in</button><button id="themeToggle" class="theme-toggle" type="button"><span class="theme-icon"><Moon size={15} /></span><span class="theme-label">Dark mode</span></button></div>
-      <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation" type="button" aria-expanded="false"><ChevronDown size={18} /></button>
+    <header class="floating-header">
+      <a class="brand" href="#home" aria-label="Favicon Kit home">
+        <span class="brand-mark">fk</span>
+        <span class="brand-name">faviconkit</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <span class="nav-pill" aria-hidden="true"></span>
+        <a class="active" href="#studio" aria-current="location">Studio</a>
+        <a href="#domain-api">Domain API</a>
+        <a href="#setup-guide">Setup Guide</a>
+      </nav>
+      <div class="header-actions">
+        <span class="privacy-badge"><i></i>100% Local</span>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode">
+          <span class="theme-icon" aria-hidden="true">
+            <Moon class="theme-glyph theme-glyph-moon" size={17} strokeWidth={1.8} />
+            <Sun class="theme-glyph theme-glyph-sun" size={17} strokeWidth={1.8} />
+          </span>
+          <span class="theme-label">Dark mode</span>
+        </button>
+        <button id="mobileMenu" class="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">
+          <Menu class="menu-open" size={19} strokeWidth={1.8} aria-hidden="true" />
+          <X class="menu-close" size={19} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </div>
     </header>
 
     <dialog id="authDialog" class="auth-dialog" aria-labelledby="authTitle">
-      <div class="auth-dialog-heading"><h2 id="authTitle">Your account</h2><button id="authClose" class="auth-close" type="button" aria-label="Close">×</button></div>
-      <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
-      <form id="authForm" class="auth-form">
-        <label>Email<input id="authEmail" type="email" autocomplete="email" required /></label>
-        <label>Password<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required /></label>
-        <button id="authSubmit" class="btn primary" type="submit">Sign in</button>
+      <div class="auth-dialog-heading"><h2 id="authTitle">Your account</h2><button id="authClose" type="button" aria-label="Close"><X size={18} strokeWidth={1.8} aria-hidden="true" /></button></div>
+      <p id="authMessage"></p>
+      <form id="authForm">
+        <input id="authEmail" type="email" autocomplete="email" required />
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required />
+        <button id="authSubmit" type="submit">Continue</button>
       </form>
-      <button id="authModeToggle" class="auth-mode-toggle" type="button">New here? Create a free account</button>
-      <button id="authSignOut" class="auth-sign-out" type="button" hidden>Sign out</button>
+      <button id="authModeToggle" type="button">Create account</button>
+      <button id="authSignOut" type="button" hidden>Sign out</button>
+      <button id="authTrigger" type="button" hidden>Sign in</button>
     </dialog>
 
-    <main id="home" class="page-width">
-      <section class="hero">
-        <div class="hero-copy"><p class="eyebrow"><span class="eyebrow-mark"><Sparkles size={13} /></span> A complete icon set, in seconds</p><h1>One image.<br /><span>Every icon</span> your site needs.</h1><p class="lede">Create favicons, app icons, a web manifest, and a ready-to-paste setup snippet. Nothing is uploaded.</p>
-          <div class="feature-pills"><div><span class="pill-icon blue"><Image size={16} /></span><span><b>Favicon</b><small>16×16 — 64×64</small></span></div><div><span class="pill-icon indigo"><Smartphone size={16} /></span><span><b>App icons</b><small>iOS + Android</small></span></div><div><span class="pill-icon violet"><FileJson size={16} /></span><span><b>Web manifest</b><small>PWA ready</small></span></div><div><span class="pill-icon teal"><Code2 size={16} /></span><span><b>Setup snippet</b><small>Copy & paste</small></span></div></div>
+    <main id="home">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><Sparkles size={14} strokeWidth={1.8} aria-hidden="true" /> Browser-native icon design</p>
+          <h1 id="hero-title">Make one icon.<br /><em>Own every surface.</em></h1>
+          <p class="hero-lede">Compose, preview and export a complete favicon kit without uploading a single pixel.</p>
+          <a class="clay-button primary-cta magnetic" href="#studio">
+            Open the studio
+            <ArrowRight size={17} strokeWidth={1.9} aria-hidden="true" />
+          </a>
         </div>
-        <div class="hero-art" aria-label="One image becomes every icon size"><div class="art-glow"></div><div class="art-note">From one image<br />to all your icons <ArrowDown size={25} /></div><div class="art-icon main-art-icon">fk</div><div class="art-icon tile t1">fk</div><div class="art-icon tile t2">fk</div><div class="art-icon tile t3">fk</div><div class="art-icon tile t4">fk</div><div class="art-icon tile t5">fk</div><div class="art-icon tile t6">fk</div><div class="art-icon tile t7">fk</div><div class="art-icon tile t8">fk</div></div>
-      </section>
-
-      <section class="finder-section" id="finder" aria-labelledby="finderTitle">
-        <div class="finder-intro">
-          <p class="eyebrow">A developer-friendly endpoint</p>
-          <h2 id="finderTitle">A favicon for any domain.<br /><span>One simple URL.</span></h2>
-          <p>Find a site's best available icon and use it in bookmarks, dashboards, link previews, and more. If the site has no icon, get a domain-colored letter avatar instead.</p>
-        </div>
-        <div class="finder-panel">
-          <form id="finderForm" class="finder-form">
-            <label class="finder-domain">Website domain
-              <input id="finderDomain" type="text" name="domain" maxlength="253" placeholder="github.com" autocomplete="url" spellcheck="false" required />
-            </label>
-            <label class="finder-size">Size
-              <select id="finderSize" name="size">
-                <option value="32">32 px</option>
-                <option value="64">64 px</option>
-                <option value="128" selected>128 px</option>
-                <option value="256">256 px</option>
-                <option value="512">512 px</option>
-              </select>
-            </label>
-            <button class="btn primary finder-submit" type="submit">Find favicon</button>
-          </form>
-          <p class="finder-note">Detected site icons are returned at their original dimensions. The selected size applies to generated letter avatars.</p>
-          <div class="finder-output">
-            <div class="finder-result" id="finderResult" hidden>
-              <img id="finderPreview" alt="" />
-              <div class="finder-result-copy"><strong id="finderResultTitle">Favicon preview</strong><span id="finderStatus" role="status" aria-live="polite"></span></div>
-            </div>
-            <div class="finder-embed">
-              <code id="finderSnippet">Enter a domain to get an embed snippet.</code>
-              <button id="copyFinderSnippet" class="copy-button" type="button" disabled>Copy</button>
-            </div>
-          </div>
-          <div class="finder-examples">
-            <span class="finder-examples-label">Try it with</span>
-            <a href="#finder" class="finder-example" data-domain="github.com"><span class="finder-example-icon" aria-hidden="true">G</span><span>GitHub</span></a>
-            <a href="#finder" class="finder-example" data-domain="netlify.com"><span class="finder-example-icon" aria-hidden="true">N</span><span>Netlify</span></a>
-            <a href="#finder" class="finder-example" data-domain="astro.build"><span class="finder-example-icon" aria-hidden="true">A</span><span>Astro</span></a>
-            <a href="#finder" class="finder-example" data-domain="cloudflare.com"><span class="finder-example-icon" aria-hidden="true">C</span><span>Cloudflare</span></a>
+        <div class="hero-showcase" aria-label="Interactive floating app icons">
+          <div class="hero-orb orb-one"></div>
+          <div class="hero-orb orb-two"></div>
+          <div class="showcase-stage">
+            <button class="floating-icon icon-main" type="button" aria-label="Sparkle app icon"><Sparkles size={60} strokeWidth={1.55} aria-hidden="true" /></button>
+            <button class="floating-icon icon-coral" type="button" aria-label="Heart app icon"><Heart size={38} strokeWidth={1.65} aria-hidden="true" /></button>
+            <button class="floating-icon icon-violet" type="button" aria-label="Aperture app icon"><Aperture size={37} strokeWidth={1.55} aria-hidden="true" /></button>
+            <button class="floating-icon icon-mint" type="button" aria-label="Leaf app icon"><Leaf size={31} strokeWidth={1.65} aria-hidden="true" /></button>
+            <button class="floating-icon icon-small" type="button" aria-label="Grid app icon"><Grid2x2 size={23} strokeWidth={1.7} aria-hidden="true" /></button>
           </div>
         </div>
       </section>
 
-      <div class="steps" aria-label="Three steps"><div class="step-item is-current" data-step="1"><span class="step-number">1</span><span><b>Upload image</b><small>Choose your logo</small></span></div><div class="step-item" data-step="2"><span class="step-number">2</span><span><b>Customize</b><small>Set name and colours</small></span></div><div class="step-item" data-step="3"><span class="step-number">3</span><span><b>Download</b><small>Get your ready-to-use ZIP</small></span></div></div>
+      <section class="studio-section" id="studio" aria-labelledby="studio-title">
+        <div class="studio-heading">
+          <div>
+            <p class="eyebrow">01 · Favicon & app icon studio</p>
+            <h2 id="studio-title">Shape your mark.</h2>
+          </div>
+          <span class="saved-state"><i></i> Saved locally</span>
+        </div>
 
-      <section class="builder-layout" id="features">
-        <aside class="why-card"><h2>Why Favicon Kit?</h2><div class="benefit"><span class="benefit-icon green"><Layers3 size={18} /></span><span><b>All-in-one package</b><small>Favicons, app icons, manifest and setup snippet.</small></span></div><div class="benefit"><span class="benefit-icon blue"><LockKeyhole size={18} /></span><span><b>Privacy first</b><small>Your files stay on your device. Nothing is uploaded.</small></span></div><div class="benefit"><span class="benefit-icon orange"><WandSparkles size={18} /></span><span><b>Super simple</b><small>Three steps. No technical knowledge needed.</small></span></div><div class="benefit"><span class="benefit-icon purple"><Zap size={18} /></span><span><b>PWA ready</b><small>Works across modern devices and platforms.</small></span></div><p class="handwritten">Professional assets.<br />In seconds.</p></aside>
+        <div class="studio-workspace">
+          <aside class="tool-rail" aria-label="Studio tools">
+            <button class="tool-button active" type="button" data-drawer="upload" aria-label="Upload"><span aria-hidden="true"><Upload size={19} strokeWidth={1.75} /></span><small>Upload</small></button>
+            <button class="tool-button" type="button" data-drawer="text" aria-label="Layers and text"><span aria-hidden="true"><Type size={19} strokeWidth={1.75} /></span><small>Text</small></button>
+            <button class="tool-button" type="button" data-drawer="sticker" aria-label="Stickers"><span aria-hidden="true"><Sticker size={19} strokeWidth={1.75} /></span><small>Sticker</small></button>
+            <button class="tool-button" type="button" data-drawer="background" aria-label="Background"><span aria-hidden="true"><Palette size={19} strokeWidth={1.75} /></span><small>Surface</small></button>
+            <button class="tool-button" type="button" data-drawer="manifest" aria-label="PWA manifest"><span aria-hidden="true"><Braces size={19} strokeWidth={1.75} /></span><small>PWA</small></button>
+          </aside>
 
-        <section class="builder panel" aria-label="Favicon builder">
-          <div class="builder-head"><div><p class="studio-kicker">FAVICON STUDIO <span>·</span> 01 / DESIGN</p><h2>Make it unmistakably yours.</h2><p>Compose a crisp, memorable icon. Your design stays on this device.</p></div><span class="recommended"><CircleHelp size={13} /> Best at 512 × 512px</span></div>
-          <div class="upload-area" id="dropZone"><input type="file" id="fileInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden /><div class="upload-icon"><ImagePlus size={23} /></div><p class="upload-title">Drop in a logo or image layer</p><span class="upload-or">or</span><button id="pickBtn" class="btn choose-button" type="button">Choose an image</button><span class="format-hint">PNG, JPG, SVG or WebP <i>·</i> up to 10 MB</span><div class="source-meta" id="sourceMeta" hidden><span class="file-badge">IMG</span><div><strong id="sourceName"></strong><span id="sourceDimensions"></span></div><button id="changeImage" class="text-button" type="button">Change</button></div></div>
-          <section class="template-strip" aria-label="Starter templates">
-            <div class="template-strip-heading"><span><strong>Start with a look</strong><small>One click to set your palette</small></span><span class="template-hint">TEMPLATES</span></div>
-            <div class="template-list">
-              <button class="template-swatch is-selected" type="button" data-template="aurora"><i class="swatch-aurora"></i><span>Aurora</span></button>
-              <button class="template-swatch" type="button" data-template="sunset"><i class="swatch-sunset"></i><span>Sunset</span></button>
-              <button class="template-swatch" type="button" data-template="ocean"><i class="swatch-ocean"></i><span>Ocean</span></button>
-              <button class="template-swatch" type="button" data-template="mono"><i class="swatch-mono"></i><span>Mono</span></button>
+          <aside class="tool-drawer clay-card" aria-label="Tool settings">
+            <div class="drawer-panel active" data-panel="upload">
+              <p class="drawer-kicker">Upload</p>
+              <h3>Source image</h3>
+              <div class="drop-zone" id="dropZone">
+                <input type="file" id="fileInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden />
+                <span class="upload-glyph"><Upload size={21} strokeWidth={1.7} aria-hidden="true" /></span>
+                <strong>Drop or choose</strong>
+                <small>PNG · JPG · SVG · WebP</small>
+                <button id="pickBtn" type="button">Browse image</button>
+              </div>
+              <div id="sourceMeta" class="source-meta" hidden><strong id="sourceName"></strong><span id="sourceDimensions"></span><button id="changeImage" type="button">Change</button></div>
             </div>
+            <div class="drawer-panel" data-panel="text">
+              <p class="drawer-kicker">Layers & text</p>
+              <h3>Overlay type</h3>
+              <label>Text<input id="iconText" maxlength="5" value="fk" /></label>
+              <label>Typeface<select id="iconFont"><option value="system-ui">Modern sans</option><option value="Arial, sans-serif">Classic sans</option><option value="Georgia, serif">Editorial serif</option><option value="monospace">Monospace</option></select></label>
+              <label>Text colour<input id="iconTextColor" type="color" value="#ffffff" /></label>
+              <span id="iconTextHex" class="color-value">#ffffff</span>
+              <label>Logo scale<input id="logoScale" type="range" min="40" max="92" value="72" /><output id="logoScaleValue">72%</output></label>
+            </div>
+            <div class="drawer-panel" data-panel="sticker">
+              <p class="drawer-kicker">Stickers</p>
+              <h3>Image layers</h3>
+              <input type="file" id="stickerInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" multiple hidden />
+              <button id="addStickerButton" class="drawer-action" type="button"><Plus size={15} strokeWidth={2} aria-hidden="true" /> Add sticker</button>
+              <div id="stickerList" class="sticker-list"><span class="empty-stickers">No stickers yet</span></div>
+              <label>Placement<select id="stickerPosition"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></label>
+              <label>Size<input id="stickerSize" type="range" min="8" max="48" value="24" /><output id="stickerSizeValue">24%</output></label>
+            </div>
+            <div class="drawer-panel" data-panel="background">
+              <p class="drawer-kicker">Background</p>
+              <h3>Clay surface</h3>
+              <label>Style<select id="backgroundMode"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="image">Image</option></select></label>
+              <div id="solidBackgroundControl"><label>Colour<input id="bgColor" type="color" value="#ffffff" /></label><span id="bgHex" class="color-value">#ffffff</span></div>
+              <div id="gradientBackgroundControl">
+                <div id="gradientStops" class="gradient-stops">
+                  <label><span>Start</span><input type="color" value="#635bff" aria-label="Gradient start colour" /><button type="button" aria-label="Remove gradient stop" disabled><X size={14} strokeWidth={1.8} aria-hidden="true" /></button></label>
+                  <label><span>End</span><input type="color" value="#ff7a90" aria-label="Gradient end colour" /><button type="button" aria-label="Remove gradient stop" disabled><X size={14} strokeWidth={1.8} aria-hidden="true" /></button></label>
+                </div>
+                <button id="addGradientStop" type="button" class="drawer-action"><Plus size={15} strokeWidth={2} aria-hidden="true" /> Add stop</button>
+                <label>Angle<input id="gradientAngle" type="range" min="0" max="360" value="135" /><output id="gradientAngleValue">135°</output></label>
+              </div>
+              <div id="imageBackgroundControl" hidden>
+                <input id="backgroundImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                <button id="backgroundImageButton" class="drawer-action" type="button">Choose image</button>
+                <span id="backgroundImageName">No image selected</span>
+              </div>
+              <div class="template-row"><button data-template="aurora" class="is-selected" type="button">Aurora</button><button data-template="sunset" type="button">Sunset</button><button data-template="ocean" type="button">Ocean</button><button data-template="mono" type="button">Mono</button></div>
+            </div>
+            <div class="drawer-panel" data-panel="manifest">
+              <p class="drawer-kicker">PWA Manifest</p>
+              <h3>App details</h3>
+              <label>App name<input id="appName" value="My App" maxlength="60" required /><small id="appNameError" class="field-error" hidden></small></label>
+              <label>Short name<input id="shortName" maxlength="12" value="MyApp" /><small id="shortNameError" class="field-error" hidden></small></label>
+              <label>Theme colour<input id="themeColor" type="color" value="#2563eb" /><span id="themeHex" class="color-value">#2563eb</span></label>
+              <label>Fallback<input id="manifestBgColor" type="color" value="#ffffff" /><span id="manifestBgHex" class="color-value">#ffffff</span></label>
+            </div>
+          </aside>
+
+          <section class="canvas-column" aria-label="Canvas editor">
+            <div class="canvas-toolbar" aria-label="Canvas actions">
+              <button id="undoCanvas" type="button" title="Undo" aria-label="Undo"><Undo2 size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+              <button id="redoCanvas" type="button" title="Redo" aria-label="Redo"><Redo2 size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+              <button id="centerLayer" type="button" title="Center layer" aria-label="Center layer"><LocateFixed size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+              <button id="autoTrim" type="button" title="Auto trim and optical pad" aria-label="Auto trim and optical pad"><Crop size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+              <button id="toggleSafeZone" type="button" title="Toggle maskable safe zone" aria-label="Toggle maskable safe zone"><CircleDashed size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+              <button id="variantToggle" type="button" title="Light and dark variant" aria-label="Light and dark variant"><Contrast size={17} strokeWidth={1.75} aria-hidden="true" /></button>
+            </div>
+            <div class="canvas-clay-frame">
+              <canvas id="studioCanvas" width="512" height="512" aria-label="512 by 512 icon canvas"></canvas>
+              <span class="canvas-axis axis-x"></span>
+              <span class="canvas-axis axis-y"></span>
+            </div>
+            <div class="canvas-caption"><span>512 × 512</span><span>Auto-save on</span></div>
           </section>
 
-          <div class="editor-grid">
-            <section class="editor-card" id="settings"><div class="card-heading"><span class="card-icon"><Palette size={17} /></span><span><h3>Design controls</h3><p>Build up your icon with color, type and image layers.</p></span></div>
-              <div class="design-controls">
-                <label class="field">Background style
-                  <select id="backgroundMode"><option value="solid">Solid colour</option><option value="gradient" selected>Gradient</option><option value="image">Image</option></select>
-                </label>
-                <div class="background-control" id="solidBackgroundControl"><label class="field">Background colour<span class="color-field"><input type="color" id="bgColor" value="#ffffff" /><span id="bgHex">#ffffff</span></span></label></div>
-                <div class="background-control" id="gradientBackgroundControl">
-                  <div class="gradient-stops-heading"><span>Gradient stops</span><button id="addGradientStop" class="text-button compact-button" type="button">+ Add stop</button></div>
-                  <div id="gradientStops" class="gradient-stops">
-                    <label class="gradient-stop"><span>Start</span><input type="color" value="#635bff" aria-label="Gradient start colour" /><button type="button" aria-label="Remove gradient stop" disabled>×</button></label>
-                    <label class="gradient-stop"><span>End</span><input type="color" value="#ff7a90" aria-label="Gradient end colour" /><button type="button" aria-label="Remove gradient stop" disabled>×</button></label>
-                  </div>
-                  <label class="field gradient-angle-field">Gradient angle <output id="gradientAngleValue">135°</output><input id="gradientAngle" type="range" min="0" max="360" value="135" /></label>
-                </div>
-                <div class="background-control" id="imageBackgroundControl" hidden>
-                  <input type="file" id="backgroundImageInput" accept="image/png,image/jpeg,image/webp" hidden />
-                  <button class="text-button image-background-button" id="backgroundImageButton" type="button"><ImagePlus size={15} /> Choose background image</button><span id="backgroundImageName" class="background-image-name">No image selected</span>
-                </div>
-                <div class="field-pair">
-                  <label class="field">Overlay text <span class="subtle">(optional)</span><input type="text" id="iconText" maxlength="5" placeholder="e.g. fk" /></label>
-                  <label class="field">Text colour<span class="color-field"><input type="color" id="iconTextColor" value="#ffffff" /><span id="iconTextHex">#ffffff</span></span></label>
-                </div>
-                <label class="field">Typeface
-                  <select id="iconFont"><option value="system-ui">Modern sans</option><option value="Arial, sans-serif">Classic sans</option><option value="Georgia, serif">Editorial serif</option><option value="'Trebuchet MS', sans-serif">Rounded</option><option value="monospace">Monospace</option></select>
-                </label>
-                <label class="field scale-field">Logo scale <output id="logoScaleValue">72%</output><input id="logoScale" type="range" min="40" max="92" value="72" /></label>
-                <div class="sticker-control">
-                  <div class="sticker-heading"><span><strong>Stickers</strong><small>Add your own image layers</small></span><input type="file" id="stickerInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" multiple hidden /><button class="text-button compact-button" id="addStickerButton" type="button"><ImagePlus size={14} /> Add image</button></div>
-                  <div id="stickerList" class="sticker-list"><span class="empty-stickers">No stickers yet</span></div>
-                  <label class="field sticker-position-field">Sticker placement<select id="stickerPosition"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></label>
-                  <label class="field sticker-size-field">Sticker size <output id="stickerSizeValue">24%</output><input id="stickerSize" type="range" min="8" max="48" value="24" /></label>
-                </div>
+          <aside class="preview-column clay-card" aria-label="Real-time previews">
+            <div class="preview-head"><h3>Live preview</h3><span><i></i> Live</span></div>
+            <div class="preview-tabs" role="tablist">
+              <button class="preview-tab active" data-preview="browser" type="button">Browser</button>
+              <button class="preview-tab" data-preview="devices" type="button">Devices</button>
+              <button class="preview-tab" data-preview="search" type="button">SERP</button>
+              <button class="preview-tab" data-preview="contrast" type="button">16px</button>
+            </div>
+            <div class="preview-pane active" data-pane="browser">
+              <div class="browser-preview">
+                <div class="chrome-bar"><span class="tab-dot"></span><div class="tab-card"><div class="preview-icon tiny-preview" data-icon-size="32">fk</div><b id="siteTitle">My App</b></div><span class="browser-plus"><Plus size={14} strokeWidth={1.7} aria-hidden="true" /></span></div>
+                <div class="browser-page"><span>example.com</span></div>
               </div>
-              <label class="field">App name <span class="subtle">(required)</span><input type="text" id="appName" maxlength="60" placeholder="My App" required aria-describedby="appNameError" /><span class="field-error" id="appNameError" hidden></span></label>
-              <label class="field">Short name <span class="subtle">(optional)</span><input type="text" id="shortName" maxlength="12" placeholder="MyApp" /><span class="field-error" id="shortNameError" hidden></span></label>
-              <div class="field-pair"><label class="field">Theme colour<span class="color-field"><input type="color" id="themeColor" value="#2563eb" /><span id="themeHex">#2563eb</span></span></label><label class="field">Background fallback<span class="color-field"><input type="color" id="manifestBgColor" value="#ffffff" /><span id="manifestBgHex">#ffffff</span></span></label></div>
-              <fieldset class="orientation-field"><legend>Icon orientation</legend><div class="segmented"><label><input type="radio" name="orientation" value="any" checked /><span>Any</span></label><label><input type="radio" name="orientation" value="portrait" /><span>Portrait</span></label><label><input type="radio" name="orientation" value="landscape" /><span>Landscape</span></label></div></fieldset>
-              <details class="advanced"><summary>Advanced options <ChevronRight size={14} /></summary><div class="advanced-fields"><label class="field">Crop zoom <output id="zoomValue">1×</output><input id="cropZoom" type="range" min="1" max="2.5" step="0.05" value="1" /></label><label class="field">Horizontal position <output id="cropXValue">Center</output><input id="cropX" type="range" min="-100" max="100" value="0" /></label><label class="field">Vertical position <output id="cropYValue">Center</output><input id="cropY" type="range" min="-100" max="100" value="0" /></label><label class="field">Start URL<input type="text" id="startUrl" value="/" maxlength="200" /></label><label class="field">Display mode<select id="displayMode"><option value="standalone">Standalone</option><option value="minimal-ui">Minimal UI</option><option value="fullscreen">Full screen</option><option value="browser">Browser</option></select></label><label class="field">Maskable safe area <output id="safeAreaValue">80%</output><input id="safeArea" type="range" min="70" max="90" value="80" /></label><label class="field">Setup snippet<select id="snippetFramework"><option value="html">HTML</option><option value="react">React</option><option value="next">Next.js</option><option value="astro">Astro</option></select></label></div></details>
-            </section>
-
-            <section class="editor-card preview-card" id="examples"><div class="card-heading"><span class="card-icon"><Smartphone size={17} /></span><span><h3>Live preview</h3><p>See how your icons will look across devices.</p></span><span class="live-pill"><i></i> Live</span></div>
-              <div class="preview-frame"><div class="preview-tabs" role="tablist"><button class="preview-tab active" data-preview="favicon" role="tab"><Image size={13} /> Favicon</button><button class="preview-tab" data-preview="apps" role="tab"><Smartphone size={13} /> App icons</button><button class="preview-tab" data-preview="manifest" role="tab"><FileJson size={13} /> Manifest</button></div>
-                <div class="preview-pane active" data-pane="favicon"><div class="size-gallery"><div class="large-preview"><div class="preview-icon preview-icon-lg" data-icon-size="512">fk</div><span>512×512<small>Regular app icon</small></span></div><div class="size-grid"><div class="size-sample"><div class="preview-icon" data-icon-size="192">fk</div><span>192×192</span></div><div class="size-sample"><div class="preview-icon" data-icon-size="180">fk</div><span>180×180</span></div><div class="size-sample"><div class="preview-icon small-preview" data-icon-size="48">fk</div><span>48×48</span></div><div class="size-sample"><div class="preview-icon tiny-preview" data-icon-size="32">fk</div><span>32×32</span></div><div class="size-sample"><div class="preview-icon micro-preview" data-icon-size="16">fk</div><span>16×16</span></div></div></div></div>
-                <div class="preview-pane apps-preview" data-pane="apps"><div class="phone-mock"><div class="phone-speaker"></div><div class="phone-wallpaper"><div class="preview-icon phone-icon" data-icon-size="192">fk</div><span id="phoneAppName">My App</span></div><div class="phone-dock"><span class="preview-icon phone-dock-icon" data-icon-size="48">fk</span><span class="preview-icon phone-dock-icon secondary-icon" data-icon-size="48">•</span><span class="preview-icon phone-dock-icon tertiary-icon" data-icon-size="48">•</span></div></div><div class="maskable-demo"><span>Maskable app icon</span><div class="maskable-icon" id="maskableIcon"><div class="maskable-inner">fk</div></div><small>Safe area preview</small></div></div>
-                <div class="preview-pane manifest-pane" data-pane="manifest"><div class="manifest-heading"><span class="file-type code-type">JSON</span><span>site.webmanifest</span><button id="copyManifest" type="button" class="mini-copy"><Copy size={12} /> Copy</button></div><pre class="manifest-code"><code id="manifestCode">{`{
-  "name": "My App",
-  "short_name": "MyApp",
-  "start_url": "/",
-  "display": "standalone",
-  "theme_color": "#2563eb",
-  "background_color": "#ffffff",
-  "icons": [ ... ]
-}`}</code></pre></div>
+              <div class="browser-preview dark-browser">
+                <div class="chrome-bar"><span class="tab-dot"></span><div class="tab-card"><div class="preview-icon tiny-preview" data-icon-size="32">fk</div><b>My App</b></div></div>
+                <div class="browser-page"><span>example.com</span></div>
               </div>
-              <div class="device-card"><span class="device-label">Your app</span><div class="device-preview"><div class="site-icon" id="siteIcon">fk</div><div><strong id="siteTitle">My App</strong><span>Ready to install</span></div><ChevronRight size={16} /></div></div>
-            </section>
-          </div>
+            </div>
+            <div class="preview-pane" data-pane="devices">
+              <div class="phone-preview">
+                <div class="phone-wall"><div class="preview-icon phone-icon" data-icon-size="192">fk</div><b id="phoneAppName">My App</b></div>
+                <div class="android-icon"><div class="preview-icon" data-icon-size="192">fk</div><b>My App</b></div>
+              </div>
+            </div>
+            <div class="preview-pane" data-pane="search">
+              <div class="serp-card"><div class="serp-domain"><div class="preview-icon micro-preview" data-icon-size="16">fk</div><span><b>example.com</b><small>https://example.com</small></span></div><h4 id="serpTitle">My App — Official website</h4><p>A polished, carefully made experience for every screen.</p></div>
+            </div>
+            <div class="preview-pane" data-pane="contrast">
+              <div class="contrast-check"><div class="contrast-row"><div class="micro-preview preview-icon" data-icon-size="16">fk</div><div><strong id="contrastRatio">12.4:1</strong><small id="contrastStatus">AAA · Excellent at 16px</small></div></div><button id="autoFixContrast" type="button">Auto-fix contrast</button></div>
+            </div>
+          </aside>
+        </div>
 
-          <div class="output-summary" id="actions"><div class="output-summary-icon"><Layers3 size={20} /></div><div class="output-summary-copy"><strong>Everything looks good?</strong><span>Your <b id="fileCount">{outputFiles.length} files</b> are ready to be generated.</span></div><button id="generateBtn" class="btn primary" type="button"><Download size={16} /><span>Generate ZIP</span><ChevronRight size={15} /></button></div>
-          <p id="status" class="status" role="status" aria-live="polite">Add an image, text or sticker to start designing.</p>
-
-          <details class="contents-panel"><summary><span><span class="card-icon"><Layers3 size={16} /></span><span><b>Inside your download</b><small>Preview files and save any asset individually</small></span><span class="contents-count">{outputFiles.length} files</span></span><ChevronDown size={16} /></summary><div class="output-list">{files.map((file) => <div class="file-row"><span class:list={["file-type", file.kind === "code" ? "code-type" : "image-type"]}><file.icon size={14} /></span><span><strong>{file.name}</strong><small>{file.detail}</small></span><button class="individual-download" data-download={file.name} type="button" disabled aria-label={`Download ${file.name}`}><Download size={14} /></button></div>)}</div></details>
-          <section class="snippet-card"><div class="snippet-heading"><div><span class="card-icon"><Code2 size={16} /></span><span><strong>Setup snippet</strong><small>Paste inside your page’s &lt;head&gt;</small></span></div><button class="copy-button" id="copySnippet" type="button" disabled><Copy size={13} /> Copy</button></div><pre class="snippet"><code id="snippetCode">&lt;link rel="icon" href="/favicon.ico" sizes="any"&gt;
-&lt;link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"&gt;
-&lt;link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"&gt;
-&lt;link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"&gt;
-&lt;link rel="manifest" href="/site.webmanifest"&gt;
-&lt;meta name="theme-color" content="#2563eb"&gt;</code></pre></section>
-        </section>
+        <div class="studio-actions" id="actions">
+          <span id="status" class="status" role="status">Add an image, text or sticker to start designing.</span>
+          <button id="generateBtn" class="clay-button primary-cta magnetic" type="button"><span>Generate ZIP</span><Download size={17} strokeWidth={1.8} aria-hidden="true" /></button>
+        </div>
       </section>
 
-      <section class="setup-guide" id="setup-guide"><div><p class="eyebrow">One last step</p><h2>Make your new favicon live.</h2><p>Add the generated files to your site’s public root, then paste <code>head-snippet.html</code> into your page’s <code>&lt;head&gt;</code>.</p></div><p class="setup-note">Browsers cache favicons aggressively. If the old icon remains, try a private window or clear the site’s cached icon.</p></section>
+      <section class="assets-section" aria-labelledby="assets-title">
+        <div class="section-heading"><div><p class="eyebrow">02 · Export kit</p><h2 id="assets-title">Every file, finished.</h2></div><span id="fileCount" class="asset-count">11 files</span></div>
+        <div class="asset-grid">
+          {outputFiles.filter((file) => file.kind === "image").map((file) => (
+            <article class="asset-card clay-card">
+              <div class:list={["asset-thumbnail", file.name.includes("maskable") ? "maskable-thumb" : ""]}>
+                <div class="preview-icon" data-icon-size={file.name.includes("192") ? "192" : file.name.includes("180") ? "180" : file.name.includes("512") ? "512" : file.name.includes("32") ? "32" : "16"}>fk</div>
+              </div>
+              <div class="asset-info"><strong>{file.name}</strong><small>{file.detail}</small></div>
+              <button class="individual-download" data-download={file.name} type="button" disabled aria-label={`Download ${file.name}`}><Download size={16} strokeWidth={1.8} aria-hidden="true" /></button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section class="setup-section" id="setup-guide" aria-labelledby="setup-title">
+        <div class="setup-copy"><p class="eyebrow">03 · Setup guide</p><h2 id="setup-title">Drop it into your head.</h2><p>Choose a framework, copy the snippet, and ship.</p></div>
+        <div class="snippet-card clay-card">
+          <div class="snippet-tabs" role="tablist">
+            <button type="button" data-framework="html" class="active">HTML</button>
+            <button type="button" data-framework="astro">Astro</button>
+            <button type="button" data-framework="next">Next.js</button>
+            <button type="button" data-framework="react">Vite / React</button>
+          </div>
+          <pre><code id="snippetCode">&lt;link rel="icon" href="/favicon.ico" sizes="any"&gt;</code></pre>
+          <button id="copySnippet" class="copy-button" type="button" disabled>Copy snippet</button>
+        </div>
+      </section>
+
+      <section class="finder-section" id="domain-api" aria-labelledby="finderTitle">
+        <div class="finder-copy"><p class="eyebrow">Developer Domain API</p><h2 id="finderTitle">Any domain.<br /><em>Any favicon.</em></h2><p>Resolve a public site's best icon through one local-first endpoint.</p></div>
+        <div class="finder-panel clay-card">
+          <form id="finderForm" class="finder-form">
+            <label>Domain<input id="finderDomain" type="text" name="domain" maxlength="253" placeholder="github.com" required /></label>
+            <label>Size<select id="finderSize" name="size"><option value="32">32 px</option><option value="64">64 px</option><option value="128" selected>128 px</option><option value="256">256 px</option><option value="512">512 px</option></select></label>
+            <button class="clay-button" type="submit">Find favicon</button>
+          </form>
+          <div class="finder-output"><div id="finderResult" class="finder-result" hidden><img id="finderPreview" alt="" /><div><strong id="finderResultTitle"></strong><span id="finderStatus"></span></div></div><code id="finderSnippet">Enter a domain to get an embed snippet.</code><button id="copyFinderSnippet" class="copy-button" type="button" disabled>Copy URL</button></div>
+        </div>
+      </section>
+
+      <div class="compatibility-controls" hidden>
+        <select id="displayMode"><option value="standalone" selected>Standalone</option></select>
+        <select id="snippetFramework"><option value="html" selected>HTML</option><option value="astro">Astro</option><option value="next">Next.js</option><option value="react">React</option></select>
+        <input id="cropZoom" type="range" min="1" max="2.5" step="0.05" value="1" />
+        <input id="cropX" type="range" min="-100" max="100" value="0" />
+        <input id="cropY" type="range" min="-100" max="100" value="0" />
+        <input id="safeArea" type="range" min="70" max="90" value="80" />
+        <input id="startUrl" value="/" maxlength="200" />
+        <input name="orientation" type="radio" value="any" checked />
+        <div id="settings"></div><div id="maskableIcon"></div><div id="manifestCode"></div><button id="copyManifest" type="button">Copy</button>
+        <output id="zoomValue">1x</output><output id="cropXValue">Center</output><output id="cropYValue">Center</output><output id="safeAreaValue">80%</output>
+        <div id="siteIcon" class="preview-icon" data-icon-size="192">fk</div>
+        <div class="contents-count"></div>
+      </div>
     </main>
-    <footer class="footer page-width">
-      <div class="footer-main">
-        <a class="brand footer-brand" href="#home"><img class="brand-logo" src="/FaviconKit-logo-black.svg" alt="" /><span>favicon<span class="brand-light">kit</span></span></a>
-        <span>Small icons. Big impact.</span>
-      </div>
-      <div class="footer-bottom">
-        <span>© {new Date().getFullYear()} Shubham Singh. All rights reserved.</span>
-        <nav class="social-links" aria-label="Social links">
-          <a href="https://github.com/ShubhamSingh1112" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile" title="GitHub"><Github size={18} /></a>
-          <a href="https://www.linkedin.com/in/11shubhamsingh22/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profile" title="LinkedIn"><Linkedin size={18} /></a>
-          <a href="https://www.instagram.com/shubham_singh_0292/" target="_blank" rel="noopener noreferrer" aria-label="Instagram profile" title="Instagram"><Instagram size={18} /></a>
-        </nav>
-      </div>
-    </footer>
+
+    <footer><a class="brand" href="#home"><span class="brand-mark">fk</span><span class="brand-name">faviconkit</span></a><span>Small icons. Big impact.</span></footer>
     <script src="../main.ts"></script>
   </body>
 </html>
