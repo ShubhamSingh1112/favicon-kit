@@ -1,9 +1,9 @@
 import Pica from "pica";
 import { downloadZip } from "client-zip";
 import { encodeIco } from "icojs";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import Lenis from "lenis";
+import "@fontsource-variable/inter";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/jetbrains-mono";
 import { outputFiles, type OutputFileName } from "./data/output-files";
 import "./finder";
 import {
@@ -14,17 +14,6 @@ import {
   QuotaExceededError,
   QuotaServiceError,
 } from "./auth";
-
-gsap.registerPlugin(ScrollTrigger);
-
-const lenis = new Lenis({
-  duration: 1.1,
-  smoothWheel: true,
-  wheelMultiplier: 0.9,
-});
-lenis.on("scroll", ScrollTrigger.update);
-gsap.ticker.add((time) => lenis.raf(time * 1000));
-gsap.ticker.lagSmoothing(0);
 
 /* ------------------------------------------------------------------ */
 /*  DOM references                                                     */
@@ -44,6 +33,7 @@ const themeColorInput = document.getElementById("themeColor") as HTMLInputElemen
 const bgColorInput = document.getElementById("bgColor") as HTMLInputElement;
 const manifestBgColorInput = document.getElementById("manifestBgColor") as HTMLInputElement;
 const backgroundModeInput = document.getElementById("backgroundMode") as HTMLSelectElement;
+const iconRadiusInput = document.getElementById("iconRadius") as HTMLInputElement;
 const gradientStops = document.getElementById("gradientStops") as HTMLElement;
 const addGradientStopButton = document.getElementById("addGradientStop") as HTMLButtonElement;
 const gradientAngleInput = document.getElementById("gradientAngle") as HTMLInputElement;
@@ -72,6 +62,7 @@ const brandLogo = document.querySelector<HTMLImageElement>(".brand-logo");
 const steps = [...document.querySelectorAll<HTMLElement>(".steps [data-step]")];
 const mobileMenu = document.getElementById("mobileMenu") as HTMLButtonElement;
 const mainNav = document.querySelector<HTMLElement>(".main-nav")!;
+const floatingHeader = document.querySelector<HTMLElement>(".floating-header")!;
 const authTrigger = document.getElementById("authTrigger") as HTMLButtonElement;
 const authDialog = document.getElementById("authDialog") as HTMLDialogElement;
 const authForm = document.getElementById("authForm") as HTMLFormElement;
@@ -83,6 +74,7 @@ const authModeToggle = document.getElementById("authModeToggle") as HTMLButtonEl
 const authSignOut = document.getElementById("authSignOut") as HTMLButtonElement;
 const authClose = document.getElementById("authClose") as HTMLButtonElement;
 const mainNavLinks = [...mainNav.querySelectorAll<HTMLAnchorElement>("a")];
+const navPill = mainNav.querySelector<HTMLElement>(".nav-pill");
 const navSections = mainNavLinks
   .map((link) => ({ link, section: document.querySelector<HTMLElement>(link.hash) }))
   .filter((item): item is { link: HTMLAnchorElement; section: HTMLElement } => item.section !== null);
@@ -113,23 +105,28 @@ const setActiveNavLink = (activeLink: HTMLAnchorElement) => {
       link.removeAttribute("aria-current");
     }
   }
+  moveNavPill(activeLink);
 };
 
-const updateActiveNavLink = () => {
-  if (navSections.length === 0) return;
-
-  const activationLine = window.innerHeight * 0.35;
-  let activeSection = navSections[0];
-  for (const entry of navSections) {
-    if (entry.section.getBoundingClientRect().top > activationLine) break;
-    activeSection = entry;
-  }
-
-  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) {
-    activeSection = navSections[navSections.length - 1];
-  }
-  setActiveNavLink(activeSection.link);
+const moveNavPill = (link: HTMLAnchorElement) => {
+  if (!navPill) return;
+  const navRect = mainNav.getBoundingClientRect();
+  const linkRect = link.getBoundingClientRect();
+  const borderLeft = Number.parseFloat(getComputedStyle(mainNav).borderLeftWidth) || 0;
+  navPill.style.width = `${linkRect.width}px`;
+  navPill.style.transform = `translateX(${linkRect.left - navRect.left - borderLeft}px)`;
 };
+
+const navObserver = new IntersectionObserver(
+  (entries) => {
+    const activeEntry = entries.find((entry) => entry.isIntersecting);
+    if (!activeEntry) return;
+    const active = navSections.find((item) => item.section === activeEntry.target);
+    if (active) setActiveNavLink(active.link);
+  },
+  { rootMargin: "-30% 0px -60% 0px" }
+);
+navSections.forEach(({ section }) => navObserver.observe(section));
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -153,7 +150,7 @@ let sourceDimensionsText = "";
 let validationAttempted = false;
 let sourceBitmap: ImageBitmap | null = null;
 let backgroundBitmap: ImageBitmap | null = null;
-let stickers: { id: number; name: string; bitmap: ImageBitmap }[] = [];
+let stickers: { id: number; name: string; bitmap: ImageBitmap; layer: StudioLayer }[] = [];
 let previewUrls: string[] = [];
 let generatedFiles: { name: OutputFileName; input: Blob | string }[] = [];
 let previewRevision = 0;
@@ -161,6 +158,7 @@ let nextStickerId = 0;
 type StudioLayer = { x: number; y: number; size: number; rotation: number };
 const logoLayer: StudioLayer = { x: 256, y: 256, size: 368, rotation: 0 };
 const textLayer: StudioLayer = { x: 256, y: 425, size: 62, rotation: 0 };
+let logoInverted = false;
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -175,8 +173,8 @@ function updateThemeControl() {
   const isDark = document.documentElement.dataset.theme === "dark";
   const nextThemeLabel = isDark ? "light" : "dark";
   const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  themeToggle.setAttribute("aria-label", `Switch to ${nextThemeLabel} mode`);
-  themeToggle.title = `Switch to ${nextThemeLabel} mode`;
+  themeToggle.setAttribute("aria-label", `Switch to ${nextThemeLabel} theme`);
+  themeToggle.title = `Switch to ${nextThemeLabel} theme`;
   themeLabel.textContent = `${isDark ? "Light" : "Dark"} mode`;
   if (brandLogo) brandLogo.src = isDark ? "/FaviconKit-logo.svg" : "/FaviconKit-logo-black.svg";
   themeColorMeta?.setAttribute("content", isDark ? "#0b1020" : "#f3f6ff");
@@ -377,6 +375,17 @@ function getGradientColors(): string[] {
     .map((input) => input.value);
 }
 
+function getStickerAnchor(index: number): readonly [number, number] {
+  const placementsByAnchor: Record<string, readonly (readonly [number, number])[]> = {
+    "top-right": [[0.76, 0.23], [0.24, 0.76], [0.78, 0.76], [0.22, 0.23], [0.5, 0.2]],
+    "top-left": [[0.24, 0.23], [0.76, 0.76], [0.22, 0.76], [0.78, 0.23], [0.5, 0.2]],
+    "bottom-right": [[0.76, 0.77], [0.24, 0.24], [0.78, 0.24], [0.22, 0.77], [0.5, 0.8]],
+    "bottom-left": [[0.24, 0.77], [0.76, 0.24], [0.22, 0.24], [0.78, 0.77], [0.5, 0.8]],
+  };
+  const placements = placementsByAnchor[stickerPositionInput.value] ?? placementsByAnchor["top-right"];
+  return placements[index] ?? placements[0];
+}
+
 function renderCompositionCanvas(): HTMLCanvasElement {
   const size = 512;
   const canvas = document.createElement("canvas");
@@ -384,6 +393,10 @@ function renderCompositionCanvas(): HTMLCanvasElement {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
+  const radius = size * Number(iconRadiusInput.value) / 100;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, radius);
+  ctx.clip();
 
   if (backgroundModeInput.value === "gradient") {
     const angle = Number(gradientAngleInput.value) * Math.PI / 180;
@@ -414,6 +427,7 @@ function renderCompositionCanvas(): HTMLCanvasElement {
     ctx.shadowColor = "rgba(12, 19, 38, 0.16)";
     ctx.shadowBlur = size * 0.018;
     ctx.shadowOffsetY = size * 0.008;
+    ctx.filter = logoInverted ? "invert(1)" : "none";
     ctx.drawImage(currentSquareCanvas, -logoSize / 2, -logoSize / 2, logoSize, logoSize);
     ctx.restore();
   }
@@ -436,20 +450,13 @@ function renderCompositionCanvas(): HTMLCanvasElement {
     ctx.restore();
   }
 
-  const stickerSize = size * Number(stickerSizeInput.value) / 100;
-  const placementsByAnchor: Record<string, readonly (readonly [number, number])[]> = {
-    "top-right": [[0.76, 0.23], [0.24, 0.76], [0.78, 0.76], [0.22, 0.23], [0.5, 0.2]],
-    "top-left": [[0.24, 0.23], [0.76, 0.76], [0.22, 0.76], [0.78, 0.23], [0.5, 0.2]],
-    "bottom-right": [[0.76, 0.77], [0.24, 0.24], [0.78, 0.24], [0.22, 0.77], [0.5, 0.8]],
-    "bottom-left": [[0.24, 0.77], [0.76, 0.24], [0.22, 0.24], [0.78, 0.77], [0.5, 0.8]],
-  };
-  const placements = placementsByAnchor[stickerPositionInput.value] ?? placementsByAnchor["top-right"];
-  stickers.slice(0, placements.length).forEach(({ bitmap }, index) => {
-    const [x, y] = placements[index];
+  stickers.forEach(({ bitmap, layer }) => {
     ctx.save();
+    ctx.translate(layer.x, layer.y);
+    ctx.rotate(layer.rotation);
     ctx.shadowColor = "rgba(15, 23, 42, 0.24)";
     ctx.shadowBlur = size * 0.018;
-    ctx.drawImage(bitmap, x * size - stickerSize / 2, y * size - stickerSize / 2, stickerSize, stickerSize);
+    ctx.drawImage(bitmap, -layer.size / 2, -layer.size / 2, layer.size, layer.size);
     ctx.restore();
   });
 
@@ -554,6 +561,8 @@ async function handleFile(file: File | undefined) {
     }
     sourceBitmap?.close();
     sourceBitmap = bitmap;
+    selectedStudioLayer = "logo";
+    document.getElementById("variantToggle")!.removeAttribute("disabled");
     sourceDimensionsText = `${bitmap.width} × ${bitmap.height} px`;
     currentSquareCanvas = cropToSquare(bitmap);
     sourceName.textContent = file.name;
@@ -585,7 +594,6 @@ function updateDetailsPreview() {
   siteTitle.textContent = name;
   phoneAppName.textContent = name;
   siteIcon.style.backgroundColor = themeColorInput.value;
-  document.documentElement.style.setProperty("--blue", themeColorInput.value);
   document.getElementById("themeHex")!.textContent = themeColorInput.value;
   document.getElementById("bgHex")!.textContent = bgColorInput.value;
   document.getElementById("manifestBgHex")!.textContent = manifestBgColorInput.value;
@@ -615,32 +623,57 @@ function updateContrastPreview() {
   if (backgroundModeInput.value === "gradient") background = getGradientColors()[0] ?? background;
   const ratio = contrastRatio(iconTextColorInput.value, background);
   const ratioElement = document.getElementById("contrastRatio");
-  const statusElement = document.getElementById("contrastStatus");
-  if (ratioElement) ratioElement.textContent = `${ratio.toFixed(1)}:1`;
-  if (statusElement) {
-    statusElement.textContent = ratio >= 7
-      ? "AAA · Excellent at 16px"
-      : ratio >= 4.5
-        ? "AA · Good at 16px"
-        : "Warning · Low contrast";
-    statusElement.style.color = ratio >= 4.5 ? "#4eab86" : "#d85d75";
+  if (ratioElement) {
+    const verdict = ratio >= 4.5 ? "Pass" : ratio >= 3 ? "Borderline" : "Fail";
+    ratioElement.textContent = `${ratio.toFixed(1)}:1 · ${verdict}`;
+    ratioElement.setAttribute("aria-label", `Contrast ratio ${ratio.toFixed(1)} to 1, ${verdict}`);
   }
+  const autoFixButton = document.getElementById("autoFixContrast");
+  if (autoFixButton) autoFixButton.hidden = ratio >= 4.5;
 }
 
-let selectedStudioLayer: "logo" | "text" = "logo";
+let selectedStudioLayer: "logo" | "text" | number = "text";
 let safeZoneVisible = false;
 let studioInteraction: "move" | "resize" | "rotate" | null = null;
-let studioSnapshot: StudioLayer[] = [];
-const studioRedo: StudioLayer[] = [];
+type StudioSnapshot = { logo: StudioLayer; text: StudioLayer; stickers: Map<number, StudioLayer> };
+let studioSnapshot: StudioSnapshot[] = [];
+const studioRedo: StudioSnapshot[] = [];
+
+function captureStudioSnapshot(): StudioSnapshot {
+  return {
+    logo: { ...logoLayer },
+    text: { ...textLayer },
+    stickers: new Map(stickers.map(({ id, layer }) => [id, { ...layer }])),
+  };
+}
+
+function updateHistoryButtons() {
+  const undoButton = document.getElementById("undoCanvas") as HTMLButtonElement | null;
+  const redoButton = document.getElementById("redoCanvas") as HTMLButtonElement | null;
+  if (undoButton) undoButton.disabled = studioSnapshot.length === 0;
+  if (redoButton) redoButton.disabled = studioRedo.length === 0;
+}
 
 function snapshotStudioLayers() {
-  studioSnapshot.push({ ...logoLayer }, { ...textLayer });
+  studioSnapshot.push(captureStudioSnapshot());
   if (studioSnapshot.length > 40) studioSnapshot.shift();
   studioRedo.length = 0;
+  updateHistoryButtons();
 }
 
 function getSelectedStudioLayer() {
-  return selectedStudioLayer === "logo" ? logoLayer : textLayer;
+  if (selectedStudioLayer === "logo") return logoLayer;
+  if (selectedStudioLayer === "text") return textLayer;
+  return stickers.find(({ id }) => id === selectedStudioLayer)?.layer ?? logoLayer;
+}
+
+function applyStudioSnapshot(snapshot: StudioSnapshot) {
+  Object.assign(logoLayer, snapshot.logo);
+  Object.assign(textLayer, snapshot.text);
+  for (const sticker of stickers) {
+    const layer = snapshot.stickers.get(sticker.id);
+    if (layer) Object.assign(sticker.layer, layer);
+  }
 }
 
 function drawInteractiveStudioCanvas(artwork: HTMLCanvasElement) {
@@ -653,8 +686,9 @@ function drawInteractiveStudioCanvas(artwork: HTMLCanvasElement) {
 
   if (safeZoneVisible) {
     ctx.save();
-    ctx.strokeStyle = "rgba(255,255,255,.72)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 1.5;
     ctx.setLineDash([10, 8]);
     ctx.beginPath();
     ctx.arc(256, 256, 204.8, 0, Math.PI * 2);
@@ -663,19 +697,25 @@ function drawInteractiveStudioCanvas(artwork: HTMLCanvasElement) {
   }
 
   const layer = getSelectedStudioLayer();
+  const selectionSize = selectedStudioLayer === "logo"
+    ? layer.size * Number(logoScaleInput.value) / 72
+    : layer.size;
   ctx.save();
   ctx.translate(layer.x, layer.y);
   ctx.rotate(layer.rotation);
-  ctx.strokeStyle = "#777fe8";
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
   ctx.fillStyle = "#ffffff";
-  ctx.lineWidth = 3;
-  const half = layer.size / 2;
-  ctx.setLineDash([8, 6]);
-  ctx.strokeRect(-half, -half, layer.size, layer.size);
+  ctx.lineWidth = 1.5;
+  const half = selectionSize / 2;
   ctx.setLineDash([]);
-  for (const [x, y] of [[-half, -half], [half, -half], [half, half], [-half, half]]) {
+  ctx.strokeRect(-half, -half, layer.size, layer.size);
+  for (const [x, y] of [
+    [-half, -half], [0, -half], [half, -half],
+    [half, 0], [half, half], [0, half],
+    [-half, half], [-half, 0],
+  ]) {
     ctx.beginPath();
-    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.rect(x - 5, y - 5, 10, 10);
     ctx.fill();
     ctx.stroke();
   }
@@ -777,7 +817,7 @@ function generateSetupSnippet(): string {
   const html = generateHtmlSnippet();
   const framework = snippetFrameworkInput.value;
   if (framework === "react") {
-    return `// Add inside your document <head>\n${html.split("\n").map((line) => `// ${line}`).join("\n")}\n\n// Or in public/index.html, use the HTML snippet above.`;
+    return html;
   }
   if (framework === "next") {
     return `// app/layout.tsx\nexport const metadata = {\n  title: ${JSON.stringify(appNameInput.value.trim() || "My App")},\n  manifest: "/site.webmanifest",\n  icons: {\n    icon: [\n      { url: "/favicon.ico" },\n      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },\n      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },\n    ],\n    apple: "/apple-touch-icon.png",\n  },\n};\n\n// Place generated icon files in the public/ directory.`;
@@ -912,7 +952,7 @@ async function generateAndDownload() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    setStatus("ZIP downloaded. Drop the files at your site root.", "success");
+    setStatus(`Kit downloaded · ${outputFiles.length} files`, "success");
     setCurrentStep(3);
   } catch (error) {
     if (error instanceof QuotaExceededError) {
@@ -934,7 +974,7 @@ async function generateAndDownload() {
     generateBtn.disabled = false;
     generateBtn.classList.remove("is-loading");
     copySnippet.disabled = false;
-    generateBtn.querySelector("span")!.textContent = "Generate ZIP";
+    generateBtn.querySelector("span")!.textContent = "Download all (.zip)";
   }
 }
 
@@ -1058,32 +1098,23 @@ window.addEventListener("favicon-quota-exhausted", () => {
 });
 
 pickBtn.addEventListener("click", () => fileInput.click());
+const setMobileMenuOpen = (open: boolean) => {
+  mobileMenu.setAttribute("aria-expanded", String(open));
+  mobileMenu.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+  mainNav.classList.toggle("mobile-open", open);
+};
 mobileMenu.addEventListener("click", () => {
-  const expanded = mobileMenu.getAttribute("aria-expanded") === "true";
-  mobileMenu.setAttribute("aria-expanded", String(!expanded));
-  mobileMenu.setAttribute("aria-label", expanded ? "Open navigation" : "Close navigation");
-  mainNav.classList.toggle("mobile-open", !expanded);
-  if (!expanded) {
-    const activeLink = mainNav.querySelector<HTMLAnchorElement>("a.active");
-    if (activeLink) requestAnimationFrame(() => updateNavPill(activeLink));
-  }
+  setMobileMenuOpen(mobileMenu.getAttribute("aria-expanded") !== "true");
 });
-mainNav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
-  mainNav.classList.remove("mobile-open");
-  mobileMenu.setAttribute("aria-expanded", "false");
-  mobileMenu.setAttribute("aria-label", "Open navigation");
+mainNavLinks.forEach((link) => link.addEventListener("click", () => {
+  setMobileMenuOpen(false);
 }));
-let navUpdateScheduled = false;
-window.addEventListener("scroll", () => {
-  if (navUpdateScheduled) return;
-  navUpdateScheduled = true;
-  window.requestAnimationFrame(() => {
-    updateActiveNavLink();
-    navUpdateScheduled = false;
-  });
-}, { passive: true });
-window.addEventListener("resize", updateActiveNavLink);
-updateActiveNavLink();
+document.addEventListener("pointerdown", (event) => {
+  if (event.target instanceof Node && !floatingHeader.contains(event.target)) setMobileMenuOpen(false);
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setMobileMenuOpen(false);
+});
 document.querySelector(".contents-panel")?.setAttribute("open", "");
 document.getElementById("changeImage")!.addEventListener("click", () => fileInput.click());
 
@@ -1097,10 +1128,13 @@ const setBackgroundControlVisibility = () => {
   document.getElementById("imageBackgroundControl")!.hidden = backgroundModeInput.value !== "image";
 };
 
-let compositionRefreshTimer = 0;
+let compositionRefreshFrame = 0;
 const scheduleCompositionRefresh = () => {
-  window.clearTimeout(compositionRefreshTimer);
-  compositionRefreshTimer = window.setTimeout(() => void refreshPreview(), 80);
+  if (compositionRefreshFrame) return;
+  compositionRefreshFrame = window.requestAnimationFrame(() => {
+    compositionRefreshFrame = 0;
+    void refreshPreview();
+  });
 };
 
 const refreshValidationFeedback = () => {
@@ -1147,9 +1181,18 @@ const updateStickerList = () => {
   }
   for (const sticker of stickers) {
     const row = document.createElement("div");
-    row.className = "sticker-item";
-    const name = document.createElement("span");
+    row.className = `sticker-item${selectedStudioLayer === sticker.id ? " is-selected" : ""}`;
+    const name = document.createElement("button");
+    name.type = "button";
+    name.className = "sticker-select";
     name.textContent = sticker.name;
+    name.setAttribute("aria-pressed", String(selectedStudioLayer === sticker.id));
+    const selectSticker = () => {
+      selectedStudioLayer = sticker.id;
+      updateStickerList();
+      void refreshPreview();
+    };
+    name.addEventListener("click", selectSticker);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Remove";
@@ -1159,6 +1202,7 @@ const updateStickerList = () => {
       if (index < 0) return;
       stickers[index].bitmap.close();
       stickers.splice(index, 1);
+      if (selectedStudioLayer === sticker.id) selectedStudioLayer = "logo";
       updateStickerList();
       refreshDesignStatus();
       scheduleCompositionRefresh();
@@ -1205,6 +1249,11 @@ backgroundModeInput.addEventListener("change", () => {
 });
 bgColorInput.addEventListener("input", () => {
   document.getElementById("bgHex")!.textContent = bgColorInput.value;
+});
+iconRadiusInput.addEventListener("input", () => {
+  document.getElementById("iconRadiusValue")!.textContent = `${iconRadiusInput.value}%`;
+  document.documentElement.style.setProperty("--icon-radius", `${iconRadiusInput.value}%`);
+  scheduleCompositionRefresh();
 });
 gradientStops.addEventListener("input", (event) => {
   if ((event.target as HTMLElement).matches('input[type="color"]')) scheduleCompositionRefresh();
@@ -1268,7 +1317,11 @@ document.querySelectorAll<HTMLButtonElement>("[data-template]").forEach((button)
     };
     const template = templates[button.dataset.template ?? ""];
     if (!template) return;
-    document.querySelectorAll("[data-template]").forEach((item) => item.classList.toggle("is-selected", item === button));
+    document.querySelectorAll<HTMLButtonElement>("[data-template]").forEach((item) => {
+      const selected = item === button;
+      item.classList.toggle("is-selected", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
     backgroundModeInput.value = "gradient";
     themeColorInput.value = template.theme;
     replaceGradientStops(template.colors);
@@ -1297,7 +1350,15 @@ stickerInput.addEventListener("change", async () => {
         bitmap.close();
         throw new Error("Sticker dimensions are invalid or too large.");
       }
-      stickers.push({ id: nextStickerId++, name: file.name, bitmap });
+      const id = nextStickerId++;
+      const [x, y] = getStickerAnchor(stickers.length);
+      stickers.push({
+        id,
+        name: file.name,
+        bitmap,
+        layer: { x: x * 512, y: y * 512, size: 512 * Number(stickerSizeInput.value) / 100, rotation: 0 },
+      });
+      selectedStudioLayer = id;
     } catch (error) {
       console.error(`Sticker image could not be loaded: ${file.name}`, error);
       setStatus(`Could not process ${file.name}. Try another image.`, "error");
@@ -1309,9 +1370,17 @@ stickerInput.addEventListener("change", async () => {
 });
 stickerSizeInput.addEventListener("input", () => {
   document.getElementById("stickerSizeValue")!.textContent = `${stickerSizeInput.value}%`;
+  stickers.forEach(({ layer }) => { layer.size = 512 * Number(stickerSizeInput.value) / 100; });
   scheduleCompositionRefresh();
 });
-stickerPositionInput.addEventListener("change", scheduleCompositionRefresh);
+stickerPositionInput.addEventListener("change", () => {
+  stickers.forEach((sticker, index) => {
+    const [x, y] = getStickerAnchor(index);
+    sticker.layer.x = x * 512;
+    sticker.layer.y = y * 512;
+  });
+  scheduleCompositionRefresh();
+});
 logoScaleInput.addEventListener("input", () => {
   document.getElementById("logoScaleValue")!.textContent = `${logoScaleInput.value}%`;
   scheduleCompositionRefresh();
@@ -1397,19 +1466,16 @@ copyManifest.addEventListener("click", async () => {
   input.addEventListener("change", scheduleCompositionRefresh);
 });
 
-let cropRefreshTimer = 0;
 [cropZoomInput, cropXInput, cropYInput].forEach((input) => input.addEventListener("input", () => {
   document.getElementById("zoomValue")!.textContent = `${Number(cropZoomInput.value).toFixed(2).replace(/0$/, "").replace(/\.0$/, "")}×`;
   document.getElementById("cropXValue")!.textContent = cropXInput.value === "0" ? "Center" : `${cropXInput.value}%`;
   document.getElementById("cropYValue")!.textContent = cropYInput.value === "0" ? "Center" : `${cropYInput.value}%`;
-  window.clearTimeout(cropRefreshTimer);
-  cropRefreshTimer = window.setTimeout(() => void refreshPreview(), 100);
+  scheduleCompositionRefresh();
 }));
 
 safeAreaInput.addEventListener("input", () => {
   document.getElementById("safeAreaValue")!.textContent = `${safeAreaInput.value}%`;
-  window.clearTimeout(cropRefreshTimer);
-  cropRefreshTimer = window.setTimeout(() => void refreshPreview(), 100);
+  scheduleCompositionRefresh();
 });
 
 setBackgroundControlVisibility();
@@ -1444,18 +1510,12 @@ copySnippet.addEventListener("click", async () => {
 generateBtn.disabled = false;
 generateBtn.classList.remove("is-loading");
 
-document.querySelectorAll<HTMLButtonElement>(".tool-button").forEach((button) => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll(".tool-button").forEach((item) => item.classList.toggle("active", item === button));
-    document.querySelectorAll<HTMLElement>(".drawer-panel").forEach((panel) => {
-      panel.classList.toggle("active", panel.dataset.panel === button.dataset.drawer);
-    });
-  });
-});
-
 document.querySelectorAll<HTMLButtonElement>(".preview-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".preview-tab").forEach((item) => item.classList.toggle("active", item === tab));
+    document.querySelectorAll<HTMLButtonElement>(".preview-tab").forEach((item) => {
+      item.setAttribute("aria-selected", String(item === tab));
+    });
     document.querySelectorAll<HTMLElement>(".preview-pane").forEach((pane) => {
       pane.classList.toggle("active", pane.dataset.pane === tab.dataset.preview);
     });
@@ -1465,34 +1525,68 @@ document.querySelectorAll<HTMLButtonElement>(".preview-tab").forEach((tab) => {
 document.querySelectorAll<HTMLButtonElement>("[data-framework]").forEach((tab) => {
   tab.addEventListener("click", () => {
     snippetFrameworkInput.value = tab.dataset.framework === "react" ? "react" : tab.dataset.framework === "next" ? "next" : tab.dataset.framework === "astro" ? "astro" : "html";
-    document.querySelectorAll("[data-framework]").forEach((item) => item.classList.toggle("active", item === tab));
+    document.querySelectorAll<HTMLButtonElement>("[data-framework]").forEach((item) => {
+      item.classList.toggle("active", item === tab);
+      item.setAttribute("aria-selected", String(item === tab));
+    });
     snippetCode.textContent = generateSetupSnippet();
+    const language = tab.textContent?.trim() ?? "HTML";
+    document.getElementById("snippetLanguage")!.textContent = language;
+    document.getElementById("setupLocation")!.textContent =
+      tab.dataset.framework === "next"
+        ? "Place generated files in public/; use the app/layout.tsx metadata shown."
+        : tab.dataset.framework === "astro"
+          ? "Put the files in public/; add this snippet to your layout."
+          : tab.dataset.framework === "react"
+            ? "Put the files in public/; add the snippet to index.html."
+            : "Put the files in the site root; paste the snippet into <head>.";
   });
 });
 
-document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((link) => {
-  link.addEventListener("click", () => {
-    document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((item) => item.classList.toggle("active", item === link));
-  });
-});
-
-const navPill = document.querySelector<HTMLElement>(".nav-pill");
-const updateNavPill = (link: HTMLAnchorElement) => {
-  if (!navPill) return;
-  navPill.style.width = `${link.offsetWidth}px`;
-  navPill.style.transform = `translateX(${link.offsetLeft - 5}px)`;
+const frameworkTabs = [...document.querySelectorAll<HTMLButtonElement>("[data-framework]")];
+const frameworkPill = document.querySelector<HTMLElement>(".snippet-pill");
+const moveFrameworkPill = (tab: HTMLButtonElement) => {
+  if (!frameworkPill) return;
+  frameworkPill.style.width = `${tab.offsetWidth}px`;
+  frameworkPill.style.transform = `translateX(${tab.offsetLeft}px)`;
 };
-document.querySelectorAll<HTMLAnchorElement>(".main-nav a").forEach((link, index) => {
-  link.addEventListener("click", () => updateNavPill(link));
-  if (index === 0) requestAnimationFrame(() => updateNavPill(link));
+frameworkTabs.forEach((tab) => {
+  tab.addEventListener("pointerenter", () => moveFrameworkPill(tab));
+  tab.addEventListener("focus", () => moveFrameworkPill(tab));
+});
+const snippetTabs = document.querySelector<HTMLElement>(".snippet-tabs");
+snippetTabs?.addEventListener("pointerleave", () => {
+  const activeTab = frameworkTabs.find((tab) => tab.classList.contains("active"));
+  if (activeTab) moveFrameworkPill(activeTab);
+});
+snippetTabs?.addEventListener("focusout", (event) => {
+  if ((event.relatedTarget as Node | null)?.parentElement?.closest(".snippet-tabs")) return;
+  const activeTab = frameworkTabs.find((tab) => tab.classList.contains("active"));
+  if (activeTab) moveFrameworkPill(activeTab);
+});
+frameworkTabs.forEach((tab) => {
+  tab.addEventListener("click", () => moveFrameworkPill(tab));
 });
 window.addEventListener("resize", () => {
-  const activeLink = document.querySelector<HTMLAnchorElement>(".main-nav a.active");
-  if (activeLink) updateNavPill(activeLink);
+  const activeTab = frameworkTabs.find((tab) => tab.classList.contains("active"));
+  if (activeTab) moveFrameworkPill(activeTab);
 });
 
 const studioCanvas = document.getElementById("studioCanvas") as HTMLCanvasElement | null;
 const canvasFrame = document.querySelector<HTMLElement>(".canvas-clay-frame");
+const studioAccordions = [...document.querySelectorAll<HTMLDetailsElement>(".tool-accordion")];
+const activateFirstStudioAccordion = () => {
+  studioAccordions.forEach((accordion, index) => { accordion.open = index === 0; });
+};
+studioAccordions.forEach((accordion) => accordion.addEventListener("toggle", () => {
+  if (!accordion.open) return;
+  studioAccordions.forEach((other) => {
+    if (other !== accordion) other.open = false;
+  });
+}));
+activateFirstStudioAccordion();
+window.addEventListener("pageshow", activateFirstStudioAccordion);
+let dragOffset = { x: 0, y: 0 };
 
 function canvasPoint(event: PointerEvent) {
   if (!studioCanvas) return { x: 256, y: 256 };
@@ -1503,27 +1597,55 @@ function canvasPoint(event: PointerEvent) {
   };
 }
 
+function layerPoint(point: { x: number; y: number }, layer: StudioLayer) {
+  const dx = point.x - layer.x;
+  const dy = point.y - layer.y;
+  const cosine = Math.cos(layer.rotation);
+  const sine = Math.sin(layer.rotation);
+  return { x: dx * cosine + dy * sine, y: -dx * sine + dy * cosine };
+}
+
 if (studioCanvas) {
   studioCanvas.addEventListener("pointerdown", (event) => {
     const point = canvasPoint(event);
+    let target: "logo" | "text" | number | null = null;
+    for (const sticker of [...stickers].reverse()) {
+      const local = layerPoint(point, sticker.layer);
+      if (Math.abs(local.x) <= sticker.layer.size / 2 && Math.abs(local.y) <= sticker.layer.size / 2) {
+        target = sticker.id;
+        break;
+      }
+    }
+    if (target === null && iconTextInput.value.trim()) {
+      const local = layerPoint(point, textLayer);
+      if (Math.abs(local.x) <= textLayer.size / 2 && Math.abs(local.y) <= textLayer.size / 2) target = "text";
+    }
+    if (target === null && currentSquareCanvas) {
+      const local = layerPoint(point, logoLayer);
+      const halfLogo = logoLayer.size * Number(logoScaleInput.value) / 144;
+      if (Math.abs(local.x) <= halfLogo && Math.abs(local.y) <= halfLogo) target = "logo";
+    }
+    if (target !== null) selectedStudioLayer = target;
     const layer = getSelectedStudioLayer();
-    const half = layer.size / 2;
-    const topHandle = { x: layer.x, y: layer.y - half - 34 };
-    const corner = layer.x + half;
-    if (Math.hypot(point.x - topHandle.x, point.y - topHandle.y) < 24) {
+    const selectionSize = selectedStudioLayer === "logo"
+      ? layer.size * Number(logoScaleInput.value) / 72
+      : layer.size;
+    const local = layerPoint(point, layer);
+    const half = selectionSize / 2;
+    if (Math.hypot(local.x, local.y + half + 34) < 24) {
       studioInteraction = "rotate";
       snapshotStudioLayers();
-    } else if (Math.hypot(point.x - corner, point.y - (layer.y + half)) < 24) {
+    } else if (Math.hypot(local.x - half, local.y - half) < 24) {
       studioInteraction = "resize";
       snapshotStudioLayers();
     } else {
-      selectedStudioLayer =
-        Math.hypot(point.x - logoLayer.x, point.y - logoLayer.y) <= logoLayer.size / 2
-          ? "logo"
-          : "text";
+      if (target === null) return;
       studioInteraction = "move";
+      dragOffset = { x: layer.x - point.x, y: layer.y - point.y };
       snapshotStudioLayers();
     }
+    updateStickerList();
+    void refreshPreview();
     studioCanvas.setPointerCapture(event.pointerId);
   });
 
@@ -1532,8 +1654,8 @@ if (studioCanvas) {
     const point = canvasPoint(event);
     const layer = getSelectedStudioLayer();
     if (studioInteraction === "move") {
-      let nextX = Math.max(0, Math.min(512, point.x));
-      let nextY = Math.max(0, Math.min(512, point.y));
+      let nextX = Math.max(0, Math.min(512, point.x + dragOffset.x));
+      let nextY = Math.max(0, Math.min(512, point.y + dragOffset.y));
       canvasFrame?.classList.remove("snap-x", "snap-y");
       if (Math.abs(nextX - 256) < 14) {
         nextX = 256;
@@ -1555,6 +1677,7 @@ if (studioCanvas) {
 
   const endCanvasInteraction = () => {
     studioInteraction = null;
+    dragOffset = { x: 0, y: 0 };
     canvasFrame?.classList.remove("snap-x", "snap-y");
   };
   studioCanvas.addEventListener("pointerup", endCanvasInteraction);
@@ -1563,20 +1686,18 @@ if (studioCanvas) {
 
 document.getElementById("undoCanvas")?.addEventListener("click", () => {
   if (studioSnapshot.length === 0) return;
-  const text = studioSnapshot.pop()!;
-  const logo = studioSnapshot.pop()!;
-  studioRedo.push({ ...logoLayer }, { ...textLayer });
-  Object.assign(logoLayer, logo);
-  Object.assign(textLayer, text);
+  studioRedo.push(captureStudioSnapshot());
+  applyStudioSnapshot(studioSnapshot.pop()!);
+  updateHistoryButtons();
+  updateStickerList();
   void refreshPreview();
 });
 document.getElementById("redoCanvas")?.addEventListener("click", () => {
-  if (studioRedo.length < 2) return;
-  const text = studioRedo.pop()!;
-  const logo = studioRedo.pop()!;
-  studioSnapshot.push({ ...logoLayer }, { ...textLayer });
-  Object.assign(logoLayer, logo);
-  Object.assign(textLayer, text);
+  if (studioRedo.length === 0) return;
+  studioSnapshot.push(captureStudioSnapshot());
+  applyStudioSnapshot(studioRedo.pop()!);
+  updateHistoryButtons();
+  updateStickerList();
   void refreshPreview();
 });
 document.getElementById("centerLayer")?.addEventListener("click", () => {
@@ -1595,89 +1716,162 @@ document.getElementById("autoTrim")?.addEventListener("click", () => {
 });
 document.getElementById("toggleSafeZone")?.addEventListener("click", (event) => {
   safeZoneVisible = !safeZoneVisible;
-  (event.currentTarget as HTMLElement).classList.toggle("active", safeZoneVisible);
+  const button = event.currentTarget as HTMLButtonElement;
+  button.classList.toggle("active", safeZoneVisible);
+  button.setAttribute("aria-pressed", String(safeZoneVisible));
+  void refreshPreview();
+});
+document.getElementById("rotateLayer")?.addEventListener("click", () => {
+  snapshotStudioLayers();
+  getSelectedStudioLayer().rotation += Math.PI / 2;
   void refreshPreview();
 });
 document.getElementById("variantToggle")?.addEventListener("click", (event) => {
-  const dark = document.documentElement.dataset.theme === "dark";
-  document.documentElement.dataset.theme = dark ? "light" : "dark";
-  (event.currentTarget as HTMLElement).classList.toggle("active", !dark);
-  updateThemeControl();
+  if (!currentSquareCanvas) {
+    setStatus("Add a logo image before inverting it.", "error");
+    return;
+  }
+  logoInverted = !logoInverted;
+  const button = event.currentTarget as HTMLButtonElement;
+  button.classList.toggle("active", logoInverted);
+  button.setAttribute("aria-pressed", String(logoInverted));
   void refreshPreview();
 });
+updateHistoryButtons();
 
 const heroShowcase = document.querySelector<HTMLElement>(".hero-showcase");
-if (heroShowcase) {
-  const hero = heroShowcase.closest<HTMLElement>(".hero");
-  const stage = heroShowcase.querySelector<HTMLElement>(".showcase-stage");
-  const icons = stage?.querySelectorAll<HTMLElement>(".floating-icon");
-  const heroCopy = hero?.querySelector<HTMLElement>(".hero-copy");
-  const heroCta = heroCopy?.querySelector<HTMLElement>(".clay-button");
-  const parallaxTarget = hero ?? heroShowcase;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (stage && icons?.length) {
-    if (!reducedMotion) {
-      parallaxTarget.addEventListener("pointermove", (event) => {
-        const rect = parallaxTarget.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width - 0.5;
-        const y = (event.clientY - rect.top) / rect.height - 0.5;
-        icons.forEach((icon, index) => {
-          const depth = 0.7 + index * 0.12;
-          gsap.to(icon, {
-            rotationY: x * 18 * depth,
-            rotationX: y * -16 * depth,
-            transformPerspective: 900,
-            duration: 0.45,
-            ease: "power2.out",
-            overwrite: "auto",
-          });
-        });
-      });
-      parallaxTarget.addEventListener("pointerleave", () => {
-        gsap.to(icons, { rotationX: 0, rotationY: 0, duration: 0.7, ease: "power2.out" });
-      });
+const hero = document.querySelector<HTMLElement>(".hero");
+const heroStage = document.querySelector<HTMLElement>(".showcase-stage");
+const heroIcons = [...document.querySelectorAll<HTMLButtonElement>(".floating-icon")];
+const deviceIconStage = document.querySelector<HTMLElement>(".device-icon-stage");
+const deviceIcons = [...(deviceIconStage?.querySelectorAll<HTMLButtonElement>(".device-motion-icon") ?? [])];
+let heroMotionFrame = 0;
+const updateHeroMotion = () => {
+  heroMotionFrame = 0;
+  const mobile = window.matchMedia("(max-width: 767px)").matches;
+  const easeProgress = (progress: number) => {
+    const clamped = Math.max(0, Math.min(1, progress));
+    return clamped * clamped * (3 - 2 * clamped);
+  };
+  const updateStage = (
+    stage: HTMLElement | null,
+    icons: HTMLButtonElement[],
+    progress: number
+  ) => {
+    if (!stage || icons.length === 0) return;
+    const eased = easeProgress(progress);
+    if (mobile) {
       icons.forEach((icon) => {
-        icon.addEventListener("click", () => {
-          gsap.fromTo(icon, { scale: 1 }, { scale: 1.18, duration: 0.18, repeat: 1, yoyo: true, ease: "power1.inOut" });
-        });
+        icon.style.setProperty("--scroll-x", "0px");
+        icon.style.setProperty("--scroll-y", `${eased * 24}px`);
+        icon.classList.remove("is-gathered");
       });
-
-      if (hero && heroCopy && heroCta) {
-        const lineGap = () => Math.min(16, Math.max(4, (stage.clientWidth - [...icons].reduce((sum, icon) => sum + icon.offsetWidth, 0)) / (icons.length - 1)));
-        const lineStart = () => {
-          const totalWidth = [...icons].reduce((sum, icon) => sum + icon.offsetWidth, 0) + lineGap() * (icons.length - 1);
-          return (stage.clientWidth - totalWidth) / 2;
-        };
-        gsap.timeline({
-          scrollTrigger: {
-            trigger: hero,
-            start: "top top",
-            end: "+=70%",
-            scrub: 1,
-            pin: true,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        })
-          .set(heroCta, { pointerEvents: "none" }, 0.01)
-          .set(heroCta, { pointerEvents: "auto" }, 0)
-          .to(heroCopy, { y: -90, opacity: 0, ease: "none" }, 0)
-          .to(icons, {
-            x: (index, icon) => lineStart() + [...icons].slice(0, index).reduce((sum, previous) => sum + previous.offsetWidth + lineGap(), 0) - icon.offsetLeft,
-            y: (_index, icon) => stage.clientHeight * 0.76 - icon.offsetTop - icon.offsetHeight / 2,
-            rotationZ: 0,
-            ease: "none",
-          }, 0);
-      }
-    } else {
-      icons.forEach((icon) => {
-        icon.addEventListener("click", () => {
-          gsap.fromTo(icon, { scale: 1 }, { scale: 1.06, duration: 0.12, repeat: 1, yoyo: true, ease: "power1.inOut" });
-        });
-      });
+      return;
     }
+
+    const gap = stage === deviceIconStage ? 4 : 18;
+    const totalWidth = icons.reduce((total, icon) => total + icon.offsetWidth, 0) + gap * (icons.length - 1);
+    let targetLeft = (stage.clientWidth - totalWidth) / 2;
+    const targetTop = stage.clientHeight * 0.9;
+    icons.forEach((icon) => {
+      const startX = icon.offsetLeft;
+      const startY = icon.offsetTop;
+      const targetX = targetLeft;
+      const targetY = targetTop - icon.offsetHeight / 2;
+      icon.style.setProperty("--scroll-x", `${(targetX - startX) * eased}px`);
+      icon.style.setProperty("--scroll-y", `${(targetY - startY) * eased}px`);
+      const gathered = eased === 1;
+      icon.classList.toggle("is-gathered", gathered);
+      if (gathered) {
+        icon.style.setProperty("--tilt-x", "0deg");
+        icon.style.setProperty("--tilt-y", "0deg");
+      }
+      targetLeft += icon.offsetWidth + gap;
+    });
+  };
+
+  if (hero && heroStage) {
+    updateStage(heroStage, heroIcons, window.scrollY / (hero.offsetHeight * 0.72));
   }
-}
+  if (deviceIconStage) {
+    const stageTop = deviceIconStage.getBoundingClientRect().top + window.scrollY;
+    const start = stageTop - window.innerHeight * 0.75;
+    updateStage(deviceIconStage, deviceIcons, (window.scrollY - start) / (window.innerHeight * 0.75));
+  }
+};
+const scheduleHeroMotion = () => {
+  if (heroMotionFrame) return;
+  heroMotionFrame = window.requestAnimationFrame(updateHeroMotion);
+};
+const bindIconMotion = (stage: HTMLElement | null, icons: HTMLButtonElement[]) => {
+  if (!stage) return;
+  stage.addEventListener("pointermove", (event) => {
+    const pointer = event as PointerEvent;
+    const stageRect = stage.getBoundingClientRect();
+    const sharedX = pointer.clientX - (stageRect.left + stageRect.width / 2);
+    const sharedY = pointer.clientY - (stageRect.top + stageRect.height / 2);
+    const distance = Math.hypot(sharedX, sharedY);
+    const directionX = distance > 0 ? sharedX / distance : 0;
+    const directionY = distance > 0 ? sharedY / distance : 0;
+    icons.forEach((icon) => {
+      const rect = icon.getBoundingClientRect();
+      const iconDistance = Math.hypot(
+        pointer.clientX - (rect.left + rect.width / 2),
+        pointer.clientY - (rect.top + rect.height / 2)
+      );
+      const proximity = Math.exp(-iconDistance / Math.max(stageRect.width * 0.45, 180));
+      icon.style.setProperty("--tilt-x", `${directionX * proximity * 12}deg`);
+      icon.style.setProperty("--tilt-y", `${directionY * proximity * 12}deg`);
+    });
+  });
+  stage.addEventListener("pointerleave", () => {
+    icons.forEach((icon) => {
+      icon.style.setProperty("--tilt-x", "0deg");
+      icon.style.setProperty("--tilt-y", "0deg");
+    });
+  });
+};
+bindIconMotion(heroShowcase, heroIcons);
+bindIconMotion(deviceIconStage, deviceIcons);
+[...heroIcons, ...deviceIcons].forEach((icon) => icon.addEventListener("click", () => {
+  icon.animate(
+    [{ scale: "1" }, { scale: "1.16" }, { scale: "1" }],
+    { duration: 440, easing: "cubic-bezier(.2,.8,.2,1)" }
+  );
+}));
+window.addEventListener("scroll", scheduleHeroMotion, { passive: true });
+window.addEventListener("resize", () => {
+  scheduleHeroMotion();
+  if (window.innerWidth > 980) setMobileMenuOpen(false);
+  const activeLink = mainNavLinks.find((link) => link.classList.contains("active"));
+  if (activeLink) moveNavPill(activeLink);
+});
+mainNavLinks.forEach((link) => {
+  link.addEventListener("pointerenter", () => moveNavPill(link));
+  link.addEventListener("focus", () => moveNavPill(link));
+  link.addEventListener("click", () => setActiveNavLink(link));
+});
+mainNav.addEventListener("pointerleave", () => {
+  const activeLink = mainNavLinks.find((link) => link.classList.contains("active"));
+  if (activeLink) moveNavPill(activeLink);
+});
+mainNav.addEventListener("focusout", (event: FocusEvent) => {
+  if ((event.relatedTarget as Node | null)?.parentElement?.closest(".main-nav")) return;
+  const activeLink = mainNavLinks.find((link) => link.classList.contains("active"));
+  if (activeLink) moveNavPill(activeLink);
+});
+mobileMenu.addEventListener("click", () => {
+  window.requestAnimationFrame(() => {
+    const activeLink = mainNavLinks.find((link) => link.classList.contains("active"));
+    if (activeLink) moveNavPill(activeLink);
+  });
+});
+const activeFrameworkTab = frameworkTabs.find((tab) => tab.classList.contains("active"));
+if (activeFrameworkTab) moveFrameworkPill(activeFrameworkTab);
+const activeMainNavLink = mainNavLinks.find((link) => link.classList.contains("active"));
+if (activeMainNavLink) moveNavPill(activeMainNavLink);
+document.documentElement.style.setProperty("--icon-radius", `${iconRadiusInput.value}%`);
+scheduleHeroMotion();
 
 window.addEventListener("beforeunload", () => {
   if (sourceBitmap) sourceBitmap.close();

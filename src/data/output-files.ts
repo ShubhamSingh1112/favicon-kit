@@ -6,7 +6,7 @@ export const outputFiles = [
   { name: "icon-192.png", detail: "192 × 192 · Android", icon: "Smartphone", kind: "image" },
   { name: "icon-512.png", detail: "512 × 512 · PWA install", icon: "Image", kind: "image" },
   { name: "icon-512-maskable.png", detail: "512 × 512 · adaptive safe area", icon: "Image", kind: "image" },
-  { name: "site.webmanifest", detail: "App name, colours & install settings", icon: "FileJson", kind: "code" },
+  { name: "site.webmanifest", detail: "App name, colors & install settings", icon: "FileJson", kind: "code" },
   { name: "head-snippet.html", detail: "Link tags for your page", icon: "FileCode2", kind: "code" },
   { name: "framework-setup.txt", detail: "Selected React, Next.js or Astro setup", icon: "Code2", kind: "code" },
   { name: "README.txt", detail: "Quick setup instructions", icon: "FileText", kind: "code" },

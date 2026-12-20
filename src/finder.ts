@@ -5,6 +5,7 @@ import {
 } from "./auth";
 
 const finderForm = document.getElementById("finderForm") as HTMLFormElement;
+const finderButton = finderForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 const finderDomain = document.getElementById("finderDomain") as HTMLInputElement;
 const finderSize = document.getElementById("finderSize") as HTMLSelectElement;
 const finderResult = document.getElementById("finderResult") as HTMLElement;
@@ -13,10 +14,16 @@ const finderResultTitle = document.getElementById("finderResultTitle") as HTMLEl
 const finderStatus = document.getElementById("finderStatus") as HTMLElement;
 const finderSnippet = document.getElementById("finderSnippet") as HTMLElement;
 const copyFinderSnippet = document.getElementById("copyFinderSnippet") as HTMLButtonElement;
+const finderError = document.getElementById("finderError") as HTMLElement;
+const clearFinder = document.getElementById("clearFinder") as HTMLButtonElement;
+const downloadFavicon = document.getElementById("downloadFavicon") as HTMLButtonElement;
+const copyImageUrl = document.getElementById("copyImageUrl") as HTMLButtonElement;
 
 let requestId = 0;
 let requestController: AbortController | undefined;
 let previewObjectUrl: string | undefined;
+let activeImageUrl = "";
+let activeImageType = "";
 let loadedStatus = "";
 
 function setFinderStatus(message: string, kind: "" | "success" | "warning" | "error" = "") {
@@ -45,15 +52,21 @@ async function updateFinder(domain: string) {
   apiUrl.searchParams.set("size", size);
 
   finderResult.hidden = false;
+  finderResult.classList.add("is-loading");
+  finderButton.disabled = true;
+  finderButton.textContent = "Finding…";
   finderPreview.alt = `Favicon preview for ${domain}`;
   finderPreview.dataset.domain = domain;
   finderResultTitle.textContent = domain;
-  setFinderStatus("Looking for this site's favicon…");
+  setFinderStatus("Finding…");
 
   const escapedDomain = domain.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   finderSnippet.textContent =
     `<img src="${apiUrl.toString()}" alt="${escapedDomain} icon" width="${size}" height="${size}">`;
-  copyFinderSnippet.disabled = false;
+  activeImageUrl = apiUrl.toString();
+  copyFinderSnippet.disabled = true;
+  downloadFavicon.disabled = true;
+  copyImageUrl.disabled = true;
 
   try {
     const authorizationHeaders = await getAuthorizationHeaders();
@@ -87,16 +100,25 @@ async function updateFinder(domain: string) {
 
     const source = response.headers.get("x-favicon-source") ?? "";
     const isFallback = source === "fallback";
+    const format = contentType.split("/")[1]?.split(";")[0] ?? "image";
+    const formatLabel = format === "svg+xml" ? "SVG" : format === "x-icon" ? "ICO" : format.toUpperCase();
     loadedStatus = isFallback
       ? `We couldn't fetch a favicon from ${domain}. The site may restrict automated requests, or no supported icon may be available. Showing a generated placeholder instead.`
-      : `Favicon found for ${domain}.`;
+      : `Found · ${source || "site icon"} · ${size}px · ${formatLabel}`;
 
     const blob = await response.blob();
     if (id !== requestId) return;
     if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
     previewObjectUrl = URL.createObjectURL(blob);
+    activeImageType = contentType;
     finderPreview.src = previewObjectUrl;
     setFinderStatus(loadedStatus, isFallback ? "warning" : "success");
+    finderResult.classList.remove("is-loading");
+    copyFinderSnippet.disabled = false;
+    downloadFavicon.disabled = false;
+    copyImageUrl.disabled = false;
+    finderButton.disabled = false;
+    finderButton.textContent = "Find favicon";
   } catch (error) {
     if (id !== requestId || (error instanceof DOMException && error.name === "AbortError")) return;
     if (previewObjectUrl) {
@@ -104,6 +126,12 @@ async function updateFinder(domain: string) {
       previewObjectUrl = undefined;
     }
     finderPreview.removeAttribute("src");
+    finderResult.classList.remove("is-loading");
+    finderButton.disabled = false;
+    finderButton.textContent = "Find favicon";
+    copyFinderSnippet.disabled = true;
+    downloadFavicon.disabled = true;
+    copyImageUrl.disabled = true;
     const message = error instanceof QuotaExceededError
       ? error.message
       : error instanceof Error
@@ -118,11 +146,35 @@ async function updateFinder(domain: string) {
 
 finderForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const domain = finderDomain.value.trim();
-  if (!domain) {
+  const rawValue = finderDomain.value.trim();
+  if (!rawValue) {
+    finderError.textContent = "Enter a site address to search.";
+    finderError.hidden = false;
+    finderDomain.setAttribute("aria-invalid", "true");
     finderDomain.focus();
     return;
   }
+  let domain = "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(rawValue) ? rawValue : `https://${rawValue}`);
+    domain = url.hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    const validDomain = domain.length <= 253
+      && domain.includes(".")
+      && domain.split(".").every((label) => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label));
+    if (!validDomain) domain = "";
+  } catch {
+    domain = "";
+  }
+  if (!domain) {
+    finderError.textContent = "Enter a valid site address, like github.com.";
+    finderError.hidden = false;
+    finderDomain.setAttribute("aria-invalid", "true");
+    finderDomain.focus();
+    return;
+  }
+  finderError.hidden = true;
+  finderDomain.removeAttribute("aria-invalid");
+  finderDomain.value = domain;
   void updateFinder(domain);
 });
 
@@ -150,8 +202,58 @@ document.querySelectorAll<HTMLAnchorElement>(".finder-example").forEach((example
     const domain = example.dataset.domain;
     if (!domain) return;
     finderDomain.value = domain;
+    finderError.hidden = true;
+    finderDomain.removeAttribute("aria-invalid");
     void updateFinder(domain);
     finderDomain.focus();
+  });
+
+  finderSize.closest(".finder-size-control")?.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((button) => {
+    button.addEventListener("click", () => {
+      finderSize.value = button.dataset.size ?? "128";
+      finderSize.dispatchEvent(new Event("change", { bubbles: true }));
+      finderSize.closest(".finder-size-control")?.querySelectorAll("[data-size]").forEach((item) => {
+        item.classList.toggle("active", item === button);
+        item.setAttribute("aria-pressed", String(item === button));
+      });
+    });
+  });
+
+  clearFinder.addEventListener("click", () => {
+    requestController?.abort();
+    finderDomain.value = "";
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = undefined;
+    }
+    finderDomain.removeAttribute("aria-invalid");
+    finderError.hidden = true;
+    finderResult.hidden = true;
+    finderSnippet.textContent = "Search a domain to get a link.";
+    copyFinderSnippet.disabled = true;
+    downloadFavicon.disabled = true;
+    copyImageUrl.disabled = true;
+    finderDomain.focus();
+  });
+
+  downloadFavicon.addEventListener("click", () => {
+    if (!previewObjectUrl) return;
+    const link = document.createElement("a");
+    link.href = previewObjectUrl;
+    const subtype = activeImageType.split("/")[1]?.split(";")[0] ?? "png";
+    const extension = subtype === "svg+xml" ? "svg" : subtype === "x-icon" ? "ico" : subtype === "jpeg" ? "jpg" : subtype;
+    link.download = `${finderPreview.dataset.domain || "favicon"}-${finderSize.value}.${extension}`;
+    link.click();
+  });
+
+  copyImageUrl.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(activeImageUrl);
+      setFinderStatus("Image URL copied.", "success");
+    } catch (error) {
+      console.error("Could not copy the favicon URL.", error);
+      setFinderStatus("Copy failed. Select and copy the image URL instead.", "error");
+    }
   });
 });
 
@@ -160,7 +262,7 @@ copyFinderSnippet.addEventListener("click", async () => {
     await navigator.clipboard.writeText(finderSnippet.textContent ?? "");
     copyFinderSnippet.textContent = "Copied";
     setTimeout(() => {
-      copyFinderSnippet.textContent = "Copy";
+      copyFinderSnippet.textContent = "Copy HTML";
     }, 1600);
   } catch (error) {
     console.error("Could not copy the favicon embed snippet.", error);
